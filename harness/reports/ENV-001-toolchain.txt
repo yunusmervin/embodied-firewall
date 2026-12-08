@@ -1,0 +1,29 @@
+2026-12-08
+Exit: 0
+
+git version 2.53.0
+cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+GNU Make 4.4.1
+cmake version 4.2.3
+Python 3.14.4
+pytest 9.0.2
+-- The C compiler identification is GNU 15.2.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Configuring done (0.3s)
+-- Generating done (0.0s)
+Build files written to a temporary directory
+[ 50%] Building C object CMakeFiles/efw_smoke.dir/main.c.o
+[100%] Linking C executable efw_smoke
+[100%] Built target efw_smoke
+CMake-built smoke program OK
+============================= test session starts ==============================
+platform linux -- Python 3.14.4, pytest-9.0.2, pluggy-1.7.0
+collected 5 items
+
+tests/unit/test_task_board.py .....                                      [100%]
+
+============================== 5 passed in 0.02s ===============================

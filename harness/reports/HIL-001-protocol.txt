@@ -1,0 +1,4 @@
+HIL-001 protocol tests (WSL)
+Exit: 0
+....                                                                     [100%]
+4 passed in 0.01s

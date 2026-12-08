@@ -1,0 +1,7 @@
+Exit: 0
+
+PASS baseline cross-interface route
+PASS robot can reach gateway control port
+PASS gateway can reach cloud port
+PASS robot cannot reach unrelated local listener
+PASS robot cannot route directly to cloud

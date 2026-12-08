@@ -1,0 +1,10 @@
+2026-12-08
+ROS 2 Lyrical in WSL Docker with --network none
+Base image: ros@sha256:2c189bf7c3778598c7e3146caaad8a5bef6c68a35994656ba1374248e8bab65f
+Demo package: 0.37.10-1resolute.20261126.013947
+Exit: 0
+
+Acceptance image: sha256:e3a561a51f0a563c87e22c73a5d306c89d717db56f426592506b831daadec6bd
+ROS_DISTRO=lyrical
+[INFO] [1796695716.008137773] [listener]: I heard: [Hello World: 1]
+PASS ros smoke

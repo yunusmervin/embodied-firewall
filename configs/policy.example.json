@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "rules": [
+    {"role":"cloud","subject":"cloud","target":"go2-sim","commands":["stand","crouch","status","stop","move"],"max_speed":0.3,"max_yaw":0.6,"max_duration_ms":1200}
+  ]
+}

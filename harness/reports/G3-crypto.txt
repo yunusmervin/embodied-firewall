@@ -1,0 +1,10 @@
+Exit: 0
+
+Machine: aarch64, kernel: 5.10.160
+Python TLS backend: OpenSSL 1.1.1l  24 Aug 2021
+TLS 1.3 exposed: True
+Rockchip-named entries under /proc/crypto: 0
+AF_ALG sha256: PASS for 27 input bytes
+Hardware RNG provider: rockchip
+/dev/hwrng sample: 32 bytes returned
+TEE_IOC_VERSION: impl_id=1 impl_caps=0x1 gen_caps=0xd

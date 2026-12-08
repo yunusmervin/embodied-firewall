@@ -26,6 +26,19 @@ getconf LONG_BIT
 getconf _NPROCESSORS_ONLN
 free -h
 if command -v ip >/dev/null 2>&1; then ip -brief link | awk '{print $1, $2}'; fi
+printf '\nCPU identification\n'
+awk '/^CPU (implementer|architecture|part)[[:space:]]*:/ && !seen[$0]++' /proc/cpuinfo
+printf '\nC library and root filesystem\n'
+getconf GNU_LIBC_VERSION 2>/dev/null || :
+awk '$2 == "/" {print $3, $4}' /proc/mounts
+printf '\nTool availability\n'
+for name in apt-get opkg gcc make pip3; do
+  if command -v "$name" >/dev/null 2>&1; then
+    printf '%s: FOUND\n' "$name"
+  else
+    printf '%s: MISSING\n' "$name"
+  fi
+done
 for name in python3 openssl; do
   if ! command -v "$name" >/dev/null 2>&1; then
     printf '%s: MISSING\n' "$name"
@@ -35,9 +48,43 @@ for name in python3 openssl; do
     openssl version
   fi
 done
+if command -v python3 >/dev/null 2>&1; then
+  PYTHONDONTWRITEBYTECODE=1 python3 - <<'PYTHON'
+import importlib
+
+for name in ("ssl", "asyncio", "sqlite3", "venv", "ensurepip"):
+    try:
+        module = importlib.import_module(name)
+    except (ImportError, OSError) as error:
+        print(f"Python {name}: unavailable ({error})")
+    else:
+        print(f"Python {name}: import OK")
+        if name == "ssl":
+            print(f"Python SSL backend: {module.OPENSSL_VERSION}")
+            print(f"Python TLS 1.3 support: {module.HAS_TLSv1_3}")
+PYTHON
+fi
 printf '\nDevice nodes visible to this account\n'
 for node in /dev/hwrng /dev/tee[0-9]* /dev/teepriv[0-9]*; do
   if [ -e "$node" ]; then printf '%s\n' "$node"; fi
+done
+printf '\nKernel platform driver names matching crypto, RNG or TEE\n'
+for driver in /sys/bus/platform/drivers/*; do
+  case "${driver##*/}" in
+    *crypto*|*rng*|*optee*|*tee*) printf '%s\n' "${driver##*/}" ;;
+  esac
+done
+printf '\nCrypto API driver names matching Rockchip\n'
+if [ -r /proc/crypto ]; then
+  awk '$1 == "driver" && tolower($3) ~ /rk3588|rk-crypto|rockchip/ {print $3}' /proc/crypto
+fi
+printf '\nHardware RNG providers\n'
+for setting in rng_current rng_available; do
+  path="/sys/class/misc/hw_random/$setting"
+  if [ -r "$path" ]; then
+    printf '%s: ' "$setting"
+    cat "$path"
+  fi
 done
 """
 
@@ -91,7 +138,7 @@ def local_inventory():
         print(f"IPv4 default route entries: {len(routes) if result.returncode == 0 else 'UNKNOWN'}")
 
 
-def board_inventory(args):
+def ssh_arguments(args):
     argv = [
         "ssh", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
         "-o", "UpdateHostKeys=no", "-o", "ConnectTimeout=5", "-o", "ConnectionAttempts=1",
@@ -107,9 +154,13 @@ def board_inventory(args):
         argv += ["-p", str(args.rk_port)]
     if args.rk_identity:
         argv += ["-o", "IdentitiesOnly=yes", "-i", str(args.rk_identity.expanduser())]
+    return argv + ["--", args.rk_host]
+
+
+def board_inventory(args):
     print("\nRK3588 authenticated read-only SSH inventory", flush=True)
     try:
-        result = subprocess.run(argv + ["--", args.rk_host, BOARD_COMMAND], timeout=20, check=False)
+        result = subprocess.run(ssh_arguments(args) + [BOARD_COMMAND], timeout=20, check=False)
     except subprocess.TimeoutExpired:
         print("RK3588 SSH probe exceeded 20 seconds.")
         return 124

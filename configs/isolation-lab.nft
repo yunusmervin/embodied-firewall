@@ -1,0 +1,21 @@
+# Isolated test namespace fixture. Addresses are RFC 5737 documentation networks.
+table inet efw_isolation {
+    chain input {
+        type filter hook input priority filter; policy drop;
+        iifname "lo" accept
+        ct state established,related accept
+        iifname "robot0" ip saddr 192.0.2.2 tcp dport 9443 counter accept
+        counter drop
+    }
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+        counter drop
+    }
+    chain output {
+        type filter hook output priority filter; policy drop;
+        oifname "lo" accept
+        ct state established,related accept
+        oifname "uplink0" ip daddr 198.51.100.2 tcp dport 48438 counter accept
+        counter drop
+    }
+}

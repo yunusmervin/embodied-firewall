@@ -1,0 +1,27 @@
+2026-12-08
+Exit: 1
+
+Listeners: RK3588 192.168.0.49:36095; WSL 192.168.0.85:45533
+PASS WSL -> RK3588 192.168.0.85 -> 192.168.0.49:36095
+network check failed: RK3588 -> WSL timed out on 192.168.0.85:45533
+
+Read-only Windows/WSL checks
+WSL networking mode: mirrored
+Hyper-V firewall Enabled: True
+DefaultInboundAction: Block
+DefaultOutboundAction: Allow
+Effective enabled inbound allow rules queried: ICMP and UDP 5353 entries only; no TCP entry shown.
+
+Fixed-port reproduction before firewall change
+Exit: 1
+Listeners: RK3588 192.168.0.49:59907; WSL 192.168.0.85:48438
+PASS WSL -> RK3588 192.168.0.85 -> 192.168.0.49:59907
+network check failed: RK3588 -> WSL timed out on 192.168.0.85:48438
+
+Authorized permanent Hyper-V rule
+EmbodiedFirewall-RK3588-TCP-48438: inbound allow, TCP 48438, source 192.168.0.49 only.
+Verified enabled in PersistentStore and ActiveStore.
+Retest exit: 0
+Listeners: RK3588 192.168.0.49:34555; WSL 192.168.0.85:48438
+PASS WSL -> RK3588 192.168.0.85 -> 192.168.0.49:34555
+PASS RK3588 -> WSL 192.168.0.49 -> 192.168.0.85:48438

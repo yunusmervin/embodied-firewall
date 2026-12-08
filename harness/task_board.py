@@ -20,6 +20,16 @@ TEXT_FIELDS = (
     "objective", "risk_level", "rollback_plan",
 )
 G0_CHECKS = ("PRJ-001", "PRJ-002", "PRJ-003", "PRJ-004")
+LOCAL_CHECKS = {
+    "ENV-001": ("harness/acceptance/check_toolchain.sh",),
+    "ENV-004": ("harness/acceptance/check_simulation.sh", "ros"),
+    "ENV-005": ("harness/acceptance/check_simulation.sh", "gazebo"),
+    "ENV-006": ("harness/acceptance/check_simulation.sh", "model"),
+    "ENV-007": ("harness/acceptance/check_simulation.sh", "controls"),
+    "HIL-001": (".venv/bin/python", "-m", "pytest", "-q", "tests/unit/test_protocol.py"),
+    "HIL-002": (".venv/bin/python", "-m", "pytest", "-q", "tests/integration/test_robot_adapter.py"),
+    "HIL-004": (".venv/bin/python", "-m", "pytest", "-q", "tests/integration/test_cloud_transport.py"),
+}
 
 
 def load_cards(root=ROOT):
@@ -118,7 +128,7 @@ def main():
     display = status_parser.add_mutually_exclusive_group()
     display.add_argument("--write", action="store_true", help="refresh the ledger and Mermaid graph")
     display.add_argument("--graph", action="store_true", help="print the Mermaid dependency graph")
-    task_parser = actions.add_parser("run-task", help="show a plan or run an implemented G0 check")
+    task_parser = actions.add_parser("run-task", help="show a plan or run a registered local check")
     task_parser.add_argument("--plan", action="store_true", help="display the task metadata")
     task_parser.add_argument("task_id")
     args = parser.parse_args()
@@ -145,15 +155,17 @@ def main():
         print((ROOT / card["path"]).read_text(), end="")
         print(f"Effective task state: {card['status']}")
         return 0
-    if args.task_id not in G0_CHECKS:
-        print(f"{args.task_id}: no automated dispatch. Use --plan to read the card.", file=sys.stderr)
-        return 4
     if card["status"] in ("TODO", "BLOCKED", "WAITING_USER"):
         print(f"{args.task_id}: cannot dispatch from {card['status']}. Use --plan to read the card.", file=sys.stderr)
         return 3
-    return subprocess.run(
-        [sys.executable, "-m", "harness.acceptance.g0", args.task_id], cwd=ROOT, check=False,
-    ).returncode
+    if args.task_id in G0_CHECKS:
+        command = (sys.executable, "-m", "harness.acceptance.g0", args.task_id)
+    elif args.task_id in LOCAL_CHECKS:
+        command = LOCAL_CHECKS[args.task_id]
+    else:
+        print(f"{args.task_id}: no automated dispatch. Use --plan to read the card.", file=sys.stderr)
+        return 4
+    return subprocess.run(command, cwd=ROOT, check=False).returncode
 
 
 if __name__ == "__main__":

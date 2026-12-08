@@ -1,0 +1,8 @@
+2026-12-08
+Simplified four-joint kinematic model, Gazebo Jetty (not full Go2)
+Exit: 0
+
+Acceptance image: sha256:fec001efb6c3371871290964fe6dd6082c3aab30d53163c2522bd2abe7c769a1
+Gazebo joint positions: [0.25, 0.25, 0.249999999999581, 0.249999999999581]
+Gazebo odometry x: 0.083 m
+PASS model smoke

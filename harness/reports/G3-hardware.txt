@@ -1,0 +1,66 @@
+Exit: 0
+
+WSL 192.168.0.85; RK3588 192.168.0.49; cloud link TCP/48438
+Go2 status online through RK3588; 12 joints
+request_id=640b62670eb1406ca0d12ef5c7653bc6 action=stand ok=True rtt_ms=102.6
+request_id=be134049f358426b9a8aca8c16f8be1d action=status ok=True rtt_ms=65.5
+request_id=db51fb4aa5e24194913948016ef2edaf action=move ok=True rtt_ms=971.7
+request_id=532e93eec505457ea2f0bb4bd92176b3 action=stop ok=True rtt_ms=101.1
+Gazebo actual displacement_x_m=0.226; stopped_x_mps=-0.003
+PASS operator token required; policy denied request_id=e3a93a5a86014ea595b4175b55674666
+PASS denied request audited without reaching the Go2 adapter
+Correlated 4 successful request IDs across all three nodes
+--- cloud ---
+efw.audit {"ts":"2026-12-08T03:27:13.483013+00:00","event":"authenticated","role":"gateway","device_id":"rk3588","tls":"TLSv1.3"}
+cloud gateway connected id=rk3588
+cloud sent request_id=640b62670eb1406ca0d12ef5c7653bc6 action=stand
+cloud received request_id=640b62670eb1406ca0d12ef5c7653bc6 ok=True
+cloud sent request_id=be134049f358426b9a8aca8c16f8be1d action=status
+cloud received request_id=be134049f358426b9a8aca8c16f8be1d ok=True
+cloud sent request_id=db51fb4aa5e24194913948016ef2edaf action=move
+cloud received request_id=db51fb4aa5e24194913948016ef2edaf ok=True
+cloud sent request_id=532e93eec505457ea2f0bb4bd92176b3 action=stop
+cloud received request_id=532e93eec505457ea2f0bb4bd92176b3 ok=True
+efw.audit {"ts":"2026-12-08T03:27:18.352434+00:00","event":"operator_rejected"}
+cloud sent request_id=e3a93a5a86014ea595b4175b55674666 action=move
+cloud received request_id=e3a93a5a86014ea595b4175b55674666 ok=False
+efw.audit {"ts":"2026-12-08T03:27:18.808894+00:00","event":"connection_closed","role":"gateway","reason":"ConnectionError"}
+cloud gateway session closed: ConnectionError
+--- gateway ---
+gateway gateway listening on ('192.168.0.49', 33507) arch=aarch64
+efw.audit {"ts":"2026-12-08T03:27:14.060707+00:00","event":"authenticated","role":"cloud","device_id":"cloud","tls":"TLSv1.3"}
+gateway cloud connected
+efw.audit {"ts":"2026-12-08T03:27:15.052064+00:00","event":"authenticated","role":"robot","device_id":"go2-sim","tls":"TLSv1.3"}
+gateway robot online device=go2-sim
+efw.audit {"ts":"2026-12-08T03:27:17.185091+00:00","event":"policy_decision","request_id":"640b62670eb1406ca0d12ef5c7653bc6","target":"go2-sim","action":"stand","allowed":true,"version":1}
+gateway forward request_id=640b62670eb1406ca0d12ef5c7653bc6 action=stand
+efw.audit {"ts":"2026-12-08T03:27:17.263160+00:00","event":"command_result","request_id":"640b62670eb1406ca0d12ef5c7653bc6","ok":true,"reason":null}
+gateway result request_id=640b62670eb1406ca0d12ef5c7653bc6 ok=True
+efw.audit {"ts":"2026-12-08T03:27:17.663061+00:00","event":"policy_decision","request_id":"be134049f358426b9a8aca8c16f8be1d","target":"go2-sim","action":"status","allowed":true,"version":1}
+gateway forward request_id=be134049f358426b9a8aca8c16f8be1d action=status
+efw.audit {"ts":"2026-12-08T03:27:17.709204+00:00","event":"command_result","request_id":"be134049f358426b9a8aca8c16f8be1d","ok":true,"reason":null}
+gateway result request_id=be134049f358426b9a8aca8c16f8be1d ok=True
+efw.audit {"ts":"2026-12-08T03:27:17.723662+00:00","event":"policy_decision","request_id":"db51fb4aa5e24194913948016ef2edaf","target":"go2-sim","action":"move","allowed":true,"version":1}
+gateway forward request_id=db51fb4aa5e24194913948016ef2edaf action=move
+efw.audit {"ts":"2026-12-08T03:27:18.682353+00:00","event":"command_result","request_id":"db51fb4aa5e24194913948016ef2edaf","ok":true,"reason":null}
+gateway result request_id=db51fb4aa5e24194913948016ef2edaf ok=True
+efw.audit {"ts":"2026-12-08T03:27:18.704518+00:00","event":"policy_decision","request_id":"532e93eec505457ea2f0bb4bd92176b3","target":"go2-sim","action":"stop","allowed":true,"version":1}
+gateway forward request_id=532e93eec505457ea2f0bb4bd92176b3 action=stop
+efw.audit {"ts":"2026-12-08T03:27:18.778624+00:00","event":"command_result","request_id":"532e93eec505457ea2f0bb4bd92176b3","ok":true,"reason":null}
+gateway result request_id=532e93eec505457ea2f0bb4bd92176b3 ok=True
+efw.audit {"ts":"2026-12-08T03:27:18.948330+00:00","event":"policy_decision","request_id":"e3a93a5a86014ea595b4175b55674666","target":"go2-sim","action":"move","allowed":false,"version":1}
+efw.audit {"ts":"2026-12-08T03:27:18.951139+00:00","event":"command_rejected","request_id":"e3a93a5a86014ea595b4175b55674666","reason":"denied"}
+efw.audit {"ts":"2026-12-08T03:27:19.028231+00:00","event":"connection_closed","role":"robot","reason":"ConnectionError"}
+gateway robot session closed: ConnectionError
+--- adapter ---
+efw.audit {"ts":"2026-12-08T03:27:14.487886+00:00","event":"authenticated","role":"gateway","device_id":"rk3588","tls":"TLSv1.3"}
+adapter gateway connected device=go2-sim
+adapter execute request_id=640b62670eb1406ca0d12ef5c7653bc6 action=stand
+adapter result request_id=640b62670eb1406ca0d12ef5c7653bc6 ok=True
+adapter execute request_id=be134049f358426b9a8aca8c16f8be1d action=status
+adapter result request_id=be134049f358426b9a8aca8c16f8be1d ok=True
+adapter execute request_id=db51fb4aa5e24194913948016ef2edaf action=move
+adapter result request_id=db51fb4aa5e24194913948016ef2edaf ok=True
+adapter execute request_id=532e93eec505457ea2f0bb4bd92176b3 action=stop
+adapter result request_id=532e93eec505457ea2f0bb4bd92176b3 ok=True
+PASS real RK3588 HIL

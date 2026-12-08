@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 220" role="img" aria-label="Unitree Go2 四足机器狗全身">
+  <defs>
+    <linearGradient id="body" x2="0" y2="1">
+      <stop stop-color="#e2ebf1"/><stop offset=".46" stop-color="#a3b5c4"/><stop offset="1" stop-color="#576e84"/>
+    </linearGradient>
+    <linearGradient id="leg" x2="1" y2="1">
+      <stop stop-color="#dae5ec"/><stop offset="1" stop-color="#688297"/>
+    </linearGradient>
+  </defs>
+  <!-- Far-side legs -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m107 95 24 39-20 36m139-76 25 32-11 41" stroke="#32495e" stroke-width="17"/>
+    <path d="m107 95 24 39-20 36m139-76 25 32-11 41" stroke="#8096a8" stroke-width="10"/>
+    <path d="M104 173h14m139-3h14" stroke="#26394b" stroke-width="9"/>
+  </g>
+  <!-- Chassis and sensor head -->
+  <path d="m78 72 35-23 133 7 31 19-14 46-151 6-33-17Z" fill="url(#body)" stroke="#2d455c" stroke-width="2"/>
+  <path d="m78 72 34 12 148-4 17-5-31-19-133-7Z" fill="#dbe6ed" stroke="#627b91"/>
+  <path d="m124 58 83 4 13 8-86 2Z" fill="#3b5369"/>
+  <path d="m255 79 23-5 19 13 1 21-24 15-20-9Z" fill="#4b6379" stroke="#233a50" stroke-width="2"/>
+  <path d="m279 83 14 7v17l-17 9-5-10 1-16Z" fill="#182938"/>
+  <circle cx="283" cy="99" r="6" fill="#395971" stroke="#96b3c5"/>
+  <circle cx="283" cy="99" r="2.5" fill="#68e5f1"/>
+  <path d="m133 99 65-1m-60 9 50-1" stroke="#637d92" stroke-width="2"/>
+  <!-- Near-side joint housings and feet -->
+  <g fill="#526c82" stroke="#293e52" stroke-width="2">
+    <circle cx="99" cy="108" r="17"/><circle cx="226" cy="110" r="18"/>
+  </g>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m99 108-33 43 14 46m146-87-26 44 12 43" stroke="#263b4d" stroke-width="18"/>
+    <path d="m99 108-33 43 14 46m146-87-26 44 12 43" stroke="url(#leg)" stroke-width="12"/>
+    <path d="M74 200h15m116 0h16" stroke="#26394b" stroke-width="10"/>
+  </g>
+  <g fill="#4b647a" stroke="#b8c9d4" stroke-width="2">
+    <circle cx="99" cy="108" r="8"/><circle cx="226" cy="110" r="8"/>
+    <circle cx="66" cy="151" r="5"/><circle cx="200" cy="154" r="5"/>
+  </g>
+</svg>

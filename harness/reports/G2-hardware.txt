@@ -1,0 +1,45 @@
+Exit: 0
+
+WSL 192.168.0.85; RK3588 192.168.0.49; cloud link TCP/48438
+Go2 status online through RK3588; 12 joints
+request_id=78a6dea5cac548bd8a6f640d9ac4c6d1 action=stand ok=True rtt_ms=80.3
+request_id=22b0d415ddbe4abab05ae4750fb9f28f action=status ok=True rtt_ms=47.1
+request_id=2b76e3c06a494217819f059832f9b944 action=move ok=True rtt_ms=962.9
+request_id=19caa9322f374e78b02d897a03f7593f action=stop ok=True rtt_ms=103.3
+Gazebo actual displacement_x_m=0.225; stopped_x_mps=0.002
+Correlated 4 successful request IDs across all three nodes
+--- cloud ---
+cloud gateway connected id=rk3588
+cloud sent request_id=78a6dea5cac548bd8a6f640d9ac4c6d1 action=stand
+cloud received request_id=78a6dea5cac548bd8a6f640d9ac4c6d1 ok=True
+cloud sent request_id=22b0d415ddbe4abab05ae4750fb9f28f action=status
+cloud received request_id=22b0d415ddbe4abab05ae4750fb9f28f ok=True
+cloud sent request_id=2b76e3c06a494217819f059832f9b944 action=move
+cloud received request_id=2b76e3c06a494217819f059832f9b944 ok=True
+cloud sent request_id=19caa9322f374e78b02d897a03f7593f action=stop
+cloud received request_id=19caa9322f374e78b02d897a03f7593f ok=True
+cloud gateway session closed: ConnectionError
+--- gateway ---
+gateway gateway listening on ('192.168.0.49', 44481) arch=aarch64
+gateway cloud connected
+gateway robot online device=go2-sim
+gateway forward request_id=78a6dea5cac548bd8a6f640d9ac4c6d1 action=stand
+gateway result request_id=78a6dea5cac548bd8a6f640d9ac4c6d1 ok=True
+gateway forward request_id=22b0d415ddbe4abab05ae4750fb9f28f action=status
+gateway result request_id=22b0d415ddbe4abab05ae4750fb9f28f ok=True
+gateway forward request_id=2b76e3c06a494217819f059832f9b944 action=move
+gateway result request_id=2b76e3c06a494217819f059832f9b944 ok=True
+gateway forward request_id=19caa9322f374e78b02d897a03f7593f action=stop
+gateway result request_id=19caa9322f374e78b02d897a03f7593f ok=True
+gateway robot session closed: ConnectionError
+--- adapter ---
+adapter gateway connected device=go2-sim
+adapter execute request_id=78a6dea5cac548bd8a6f640d9ac4c6d1 action=stand
+adapter result request_id=78a6dea5cac548bd8a6f640d9ac4c6d1 ok=True
+adapter execute request_id=22b0d415ddbe4abab05ae4750fb9f28f action=status
+adapter result request_id=22b0d415ddbe4abab05ae4750fb9f28f ok=True
+adapter execute request_id=2b76e3c06a494217819f059832f9b944 action=move
+adapter result request_id=2b76e3c06a494217819f059832f9b944 ok=True
+adapter execute request_id=19caa9322f374e78b02d897a03f7593f action=stop
+adapter result request_id=19caa9322f374e78b02d897a03f7593f ok=True
+PASS real RK3588 HIL

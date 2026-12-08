@@ -1,0 +1,84 @@
+"""Open a live read/controller view in an isolated Windows Edge profile."""
+
+import re
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+EDGE = Path("/mnt/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")
+
+
+def windows_local_appdata():
+    output = subprocess.check_output([
+        "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+        "[Console]::WriteLine([Environment]::GetFolderPath('LocalApplicationData'))",
+    ], text=True, timeout=10).strip()
+    path = subprocess.check_output(["wslpath", "-u", output], text=True, timeout=5).strip()
+    return Path(path) / "Temp"
+
+
+def debug_endpoint(profile, process):
+    port_file = profile / "DevToolsActivePort"
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        if port_file.is_file():
+            parts = port_file.read_text().splitlines()
+            if len(parts) >= 2 and re.fullmatch(r"[0-9]{1,5}", parts[0]):
+                return "http://127.0.0.1:" + parts[0]
+        if process.poll() is not None:
+            break
+        time.sleep(.1)
+    raise RuntimeError("Windows Edge debugging endpoint unavailable")
+
+
+def open_dashboard(url, token, *, duration, administrator=False):
+    if not EDGE.is_file():
+        raise RuntimeError("Microsoft Edge is unavailable on the Windows host")
+    with tempfile.TemporaryDirectory(prefix="efw-dashboard-", dir=windows_local_appdata(),
+                                     ignore_cleanup_errors=True) as home:
+        profile = Path(home)
+        win_profile = subprocess.check_output(["wslpath", "-w", str(profile)], text=True).strip()
+        with (profile / "startup.log").open("wb") as log:
+            process = subprocess.Popen(
+                [str(EDGE), f"--user-data-dir={win_profile}", "--remote-debugging-port=0",
+                 "--remote-debugging-address=127.0.0.1", "--no-first-run", "--no-default-browser-check", "--new-window", url],
+                stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+            )
+        try:
+            endpoint = debug_endpoint(profile, process)
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.connect_over_cdp(endpoint, timeout=10000)
+                try:
+                    pages = [page for context in browser.contexts for page in context.pages]
+                    page = next((page for page in pages if page.url.startswith(url)), None)
+                    if page is None:
+                        page = browser.contexts[0].new_page()
+                        page.goto(url)
+                    field = page.get_by_label("访问令牌")
+                    expect(field).to_be_visible()
+                    field.evaluate("(element, secret) => {element.value = secret;}", token)
+                    page.get_by_role("button", name="登录").click()
+                    expect(page.locator("#identity")).to_have_text("管理员" if administrator else "操作员")
+                    expect(page.locator("#cloud-link")).to_have_text("TLSv1.3 · 双向认证", timeout=18000)
+                    expect(page.locator("#robot-link")).to_have_text("TLSv1.3 · 双向认证", timeout=24000)
+                    expect(page.locator("#device-state")).to_contain_text("12", timeout=24000)
+                    if administrator:
+                        expect(page.locator("#certificate-list").get_by_text("待激活", exact=True)).to_be_visible()
+                        page.locator("#certificates").scroll_into_view_if_needed()
+                    page.bring_to_front()
+                    print(f"Dashboard open in Windows Edge: {url}; authenticated {'administrator' if administrator else 'operator'}; Go2 online", flush=True)
+                    deadline = time.monotonic() + duration
+                    while browser.is_connected() and not page.is_closed() and time.monotonic() < deadline:
+                        page.wait_for_timeout(1000)
+                finally:
+                    if browser.is_connected():
+                        browser.close()
+        except Exception as error:
+            raise RuntimeError(str(error).replace(token, "[operator]")) from None
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                process.wait(timeout=8)

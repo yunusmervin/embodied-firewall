@@ -1,0 +1,66 @@
+2026-12-08T01:50:15+00:00
+Authenticated root SSH inventory
+Linux 5.10.160 aarch64 GNU/Linux
+NAME=Buildroot
+VERSION=-g2a024528
+ID=buildroot
+VERSION_ID=2021.11
+PRETTY_NAME="Buildroot 2021.11"
+OS="buildroot"
+BSP defconfig: rockchip_atk_dlrk3588_defconfig
+KERNEL="5.10 - rockchip_linux_defconfig"
+/proc/device-tree/model: Rockchip RK3588 EVB7 LP4 V10 Board
+/proc/device-tree/compatible: rockchip,rk3588-evb7-lp4-v10 rockchip,rk3588
+64
+8
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       901Mi        14Gi        80Mi       306Mi        14Gi
+Swap:             0B          0B          0B
+lo UNKNOWN
+can0 DOWN
+eth0 DOWN
+eth1 DOWN
+wlan0 UP
+
+CPU identification
+CPU implementer	: 0x41
+CPU architecture: 8
+CPU part	: 0xd05
+CPU part	: 0xd0b
+
+C library and root filesystem
+glibc 2.37
+ext4 rw,relatime
+
+Tool availability
+apt-get: MISSING
+opkg: MISSING
+gcc: MISSING
+make: FOUND
+pip3: FOUND
+Python 3.10.5
+openssl: MISSING
+Python ssl: import OK
+Python SSL backend: OpenSSL 1.1.1l  24 Aug 2021
+Python TLS 1.3 support: True
+Python asyncio: import OK
+Python sqlite3: import OK
+Python venv: import OK
+Python ensurepip: import OK
+
+Device nodes visible to this account
+/dev/hwrng
+/dev/tee0
+/dev/teepriv0
+
+Kernel platform driver names matching crypto, RNG or TEE
+optee
+rk-crypto
+rockchip-rng
+
+Crypto API driver names matching Rockchip
+
+Hardware RNG providers
+rng_current: rockchip
+rng_available: rockchip
+RK3588 SSH probe exit: 0

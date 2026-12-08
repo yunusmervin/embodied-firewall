@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>具身防火墙 · 管理中心</title>
+  <link rel="stylesheet" href="/static/dashboard.css?v=screen-9">
+  <script defer src="/static/dashboard.js?v=screen-5"></script>
+</head>
+<body>
+<header class="mast">
+  <div class="container heading"><div><p class="brand">EMBODIED FIREWALL</p><h1>具身防火墙 · 安全运行大屏</h1></div><div id="identity" class="session">未登录</div></div>
+</header>
+<main class="container">
+  <form id="login" class="login card"><div><h2>连接管理中心</h2><label for="token">访问令牌</label></div><input id="token" type="password" autocomplete="off" required><button>登录</button></form>
+  <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
+  <div id="workspace" hidden>
+    <nav class="nav" aria-label="页面目录"><a href="#topology">安全链路</a><a href="#devices">设备</a><a href="#certificates">证书</a><a href="#policy">策略</a><a href="#events">审计</a><span id="fullscreen-status" role="status" hidden></span><button id="fullscreen" type="button" class="secondary" title="进入全屏，也可按 F11">进入全屏</button><button id="logout" class="secondary">退出</button></nav>
+    <section class="card screen-summary" aria-label="实时运行总览">
+      <div><small>双向认证链路</small><strong id="screen-links">—</strong></div>
+      <div><small>网关生效策略</small><strong id="screen-policy">—</strong></div>
+      <div><small>Go2 仿真状态</small><strong id="screen-robot">—</strong></div>
+      <div><small>当前审计窗口 · 策略拦截</small><strong id="screen-blocked">—</strong></div>
+    </section>
+    <section class="card" id="topology">
+      <div class="section-heading"><div><h2>安全链路</h2></div><span class="metric">网关策略 <strong id="active-version">—</strong></span></div>
+      <div class="topology">
+        <div class="node"><div class="supernode-photo"><img src="/static/hardware/agentic-rack.svg" alt="无品牌标识的 AI 超节点机柜示意图"></div><span>数据中心</span><strong>Agentic超节点</strong></div>
+        <div class="link" id="cloud-link">—</div>
+        <div class="node"><img src="/static/hardware/gateway.jpg" alt="搭载 RK3588 的 ROCK 5B 参考图"><span>安全盒子 · 实体网关</span><strong id="gateway-name">RK3588</strong></div>
+        <div class="link" id="robot-link">—</div>
+        <div class="node"><img src="/static/hardware/go2.svg" alt="Unitree Go2 四足全身矢量图"><span>机器人本体 · 仿真</span><strong id="robot-name">Go2</strong></div>
+      </div>
+    </section>
+    <div class="component-grid">
+      <div class="component-column"><h2>数据中心</h2>
+<section class="card" id="policy-overview">
+      <div class="section-heading"><h2>当前网关策略</h2><span class="metric" id="policy-source">等待网关回执</span></div>
+      <div class="policy-grid">
+        <div><small>身份与设备</small><strong id="policy-scope">—</strong></div>
+        <div><small>指令白名单</small><strong id="policy-commands">—</strong></div>
+        <div><small>平移上限</small><strong id="policy-speed">—</strong></div>
+        <div><small>转向上限</small><strong id="policy-yaw">—</strong></div>
+        <div><small>时长上限</small><strong id="policy-duration">—</strong></div>
+      </div>
+
+    </section>
+<section class="card" id="policy">
+        <h2>访问策略</h2>
+        <p id="policy-readonly" class="empty" hidden>当前为操作员，只能查看策略。使用管理员账号登录后，可编辑「允许指令」、保存草稿和下发。</p>
+        <form id="policy-form" class="admin-only">
+          <fieldset><legend>允许指令</legend><label><input type="checkbox" name="command" value="stand" checked>站立</label><label><input type="checkbox" name="command" value="crouch" checked>趴下</label><label><input type="checkbox" name="command" value="status" checked>查询</label><label><input type="checkbox" name="command" value="stop" checked>停止</label><label><input type="checkbox" name="command" value="move" checked>移动与转向</label></fieldset>
+          <div class="inline">
+            <div><label for="max-speed">平移上限（m/s）</label><input id="max-speed" type="number" min="0" max=".5" step=".01" value=".3" required></div>
+            <div><label for="max-yaw">转向上限（rad/s）</label><input id="max-yaw" type="number" min="0" max="1" step=".01" value=".6" required></div>
+            <div><label for="max-duration">时长上限（ms）</label><input id="max-duration" type="number" min="0" max="2000" value="1200" required></div>
+          </div>
+          <button class="secondary">保存草稿</button>
+        </form>
+        <div id="policy-list" class="listing"></div>
+      </section>
+<section class="card" id="certificates">
+        <h2>证书</h2>
+        <details class="admin-only" open>
+          <summary>证书轮换验收</summary>
+          <ol>
+            <li>提交新公钥证书后，列表显示「待激活」，旧证书仍生效，Go2 保持在线。临时验收会话已预置一张可用于激活的证书。</li>
+            <li>点「激活证书」，确认新证书显示「生效」，旧证书显示「已替换」。观察仍用旧证书的 Go2 断开。</li>
+            <li>点击「切换仿真证书并重连」。撤销旧证书导致设备禁用时，此操作也会重新启用设备。等待机器人侧双向认证恢复和查询回执。</li>
+          </ol>
+        </details>
+        <p id="certificate-recovery" class="empty" role="status" hidden></p>
+        <div id="demo-rotation" hidden>
+          <button id="demo-switch" type="button" class="secondary">切换仿真证书并重连</button>
+          <p id="demo-switch-result" role="status" aria-live="polite"></p>
+        </div>
+        <div id="certificate-list" class="listing"></div>
+        <form id="certificate-form" class="admin-only">
+          <label for="certificate-pem">新增公钥证书（PEM）</label>
+          <textarea id="certificate-pem" rows="4" required maxlength="6000" spellcheck="false"></textarea>
+          <button class="secondary">提交待激活证书</button>
+        </form>
+      </section>
+      </div>
+      <div class="component-column"><h2>安全盒子</h2>
+<section class="card firewall-card" id="firewall">
+      <div class="section-heading"><h2>防火墙策略验证</h2><strong id="firewall-verdict" class="verdict idle">等待验证</strong></div>
+      <p class="firewall-note">选择测试指令，查看网关回执。</p>
+      <div class="actions"><button id="firewall-test" data-firewall-test="speed" type="button" class="danger">平移超限 · 0.40 m/s</button><button data-firewall-test="yaw" type="button" class="danger">转向超限 · 0.80 rad/s</button><button data-firewall-test="duration" type="button" class="danger">时长超限 · 1500 ms</button></div>
+      <p id="firewall-summary" role="status" aria-live="polite">等待真实网关回执</p>
+      <dl class="firewall-evidence"><dt>验证项目</dt><dd id="firewall-case">—</dd><dt>策略版本</dt><dd id="firewall-version">—</dd><dt>请求 ID</dt><dd id="firewall-request">—</dd><dt>审计结果</dt><dd id="firewall-audit">—</dd></dl>
+    </section>
+<section class="card" id="events">
+        <div class="section-heading"><h2>安全事件与指令</h2><button id="refresh" class="secondary">刷新</button></div>
+        <p id="gateway-health" class="empty"></p><div class="table-wrap"><table><thead><tr><th>时间（UTC+8）</th><th>事件</th><th>结果或请求 ID</th></tr></thead><tbody id="event-list"></tbody></table></div>
+      </section>
+<section class="card firewall-card" id="security-acceptance">
+      <h2>安全验收</h2>
+      <details open><summary>默认拒绝与指令白名单</summary>
+        <p>用管理员账号在<a href="#policy">访问策略</a>取消勾选「查询」，保存草稿并下发。回到此处验证查询被拒绝，再回滚到允许「查询」的历史版本（初始演示为 v1）。回滚会生成新的生效版本，回设备栏查询状态以确认恢复。</p>
+        <button data-firewall-test="default" type="button" class="secondary">验证未授权查询</button>
+        <span id="default-check" role="status"></span>
+      </details>
+      <details><summary>过期指令拒绝</summary>
+        <p>本机验收 TST-002 已验证过期指令返回 expired。下方显示当前会话的最新审计回执。</p>
+        <p id="expired-evidence"></p>
+      </details>
+      <details><summary>重复请求拒绝</summary>
+        <p>本机验收 TST-002 已验证重复请求返回 duplicate。下方显示当前会话的最新审计回执。</p>
+        <p id="duplicate-evidence"></p>
+      </details>
+      <details open><summary>双向身份认证</summary>
+        <p id="mtls-evidence" role="status"></p>
+        <p>管理员可在<a href="#certificates">证书</a>中检查证书状态。临时验收环境可通过禁用设备观察机器人链路断开，再启用并确认重新认证。</p>
+      </details>
+    </section>
+      </div>
+      <div class="component-column"><h2>Go2 本体</h2>
+<section class="card" id="devices">
+        <div class="section-heading"><h2>设备与仿真</h2><button id="rviz-share" type="button" class="secondary">嵌入 RViz</button></div>
+        <div class="rviz-display">
+          <img id="rviz-live-image" alt="RViz 实时仿真画面" hidden>
+          <div id="rviz-frame" hidden><video id="rviz-video" autoplay muted playsinline aria-label="RViz 实时仿真画面"></video></div>
+          <p id="rviz-status" role="status">打开 RViz 后，点击「嵌入 RViz」并选择其窗口。</p>
+        </div>
+        <label for="device">选择设备</label><select id="device"></select>
+        <dl id="device-state" class="metrics"></dl>
+        <div class="actions"><button data-command="stand">站立</button><button data-command="crouch">趴下</button><button data-command="move">前进</button><button data-command="turn-left">左转</button><button data-command="turn-right">右转</button><button data-command="status" class="secondary">查询状态</button><button data-command="stop" class="secondary">停止</button></div>
+        <div class="admin-only">
+          <hr>
+          <div class="actions"><button id="toggle-device" class="secondary">禁用设备</button></div>
+          <form id="register" class="inline">
+            <div><label for="device-id">设备 ID</label><input id="device-id" required pattern="[A-Za-z0-9][A-Za-z0-9_.-]{0,63}"></div>
+            <div><label for="device-label">设备名称</label><input id="device-label" required maxlength="80"></div>
+            <button class="secondary">注册设备</button>
+          </form>
+        </div>
+      </section>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>

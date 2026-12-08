@@ -1,0 +1,10 @@
+2026-12-08
+Gazebo Jetty headless, ROS 2 Lyrical and ros_gz_bridge in WSL Docker
+Initial probe rejected unsupported std_msgs/String to gz.msgs.String mapping. Retest uses geometry_msgs/Twist to gz.msgs.Twist.
+Exit: 0
+
+Acceptance image: sha256:fec001efb6c3371871290964fe6dd6082c3aab30d53163c2522bd2abe7c769a1
+10.7.0
+  nanosec: 20000000
+  x: 0.125
+PASS gazebo smoke

@@ -17,7 +17,9 @@
 
 本机预检退出码为 0，表示盘点完成。组件缺失项保留给 P1 和后续开发。官方兼容表推荐 Ubuntu 26.04 对应 ROS 2 Lyrical 与 Gazebo Jetty，计划在原 WSL 发行版上验证该组合。Go2 模型兼容性待 ENV-006 验证。[Gazebo 官方 ROS 兼容表](https://gazebosim.org/docs/latest/ros_installation/)
 
-## RK3588 实测与待验证内容
+## G0 时的 RK3588 实测
+
+公钥授权后已完成 ENV-002 远程盘点。当前状态见 [RK3588 能力报告](rk3588-capabilities.md)。以下保留 G0 初次检查结果。
 
 | 项目 | 结果 |
 | --- | --- |
