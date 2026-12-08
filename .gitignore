@@ -1,0 +1,38 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+/configs/local/
+secrets/
+credentials/
+.ssh/
+.pki/
+pki/
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.kdbx
+*.priv
+id_rsa*
+id_ed25519*
+
+# Runtime data and private evidence
+.run/
+*.log
+*.sqlite*
+*.db
+/harness/reports/local/
+
+# Python, web and ROS build outputs
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+node_modules/
+dist/
+build/
+/simulation/ros2_ws/install/
+/simulation/ros2_ws/log/

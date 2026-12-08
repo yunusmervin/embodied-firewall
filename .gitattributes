@@ -1,0 +1,2 @@
+# Preserve the original taskbook byte for byte.
+overall_solution.txt -text whitespace=cr-at-eol

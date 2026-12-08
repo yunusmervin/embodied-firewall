@@ -1,0 +1,68 @@
+[Local preflight exit 0]
+UTC: 2026-12-08T01:46:13+00:00
+Kernel/arch: 6.18.58.1-microsoft-standard-WSL2 / x86_64
+Distribution: Ubuntu 26.04.1 LTS
+Python: 3.14.4 (OpenSSL 3.5.5 27 Jan 2026)
+wsl.exe --version (exit 0)
+WSL 版本: 3.0.5.0
+内核版本: 6.18.58.1-1
+WSLg 版本: 1.0.79
+MSRDC 版本: 1.2.7391
+Direct3D 版本: 1.611.1-81528511
+DXCore 版本: 10.0.26100.1-240331-1435.ge-release
+Windows 版本: 10.0.26300.9974
+df -h . (exit 0)
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sdd       1007G  154G  803G  17% /
+free -h (exit 0)
+total        used        free      shared  buff/cache   available
+Mem:            15Gi       916Mi        12Gi       4.3Mi       2.3Gi        14Gi
+Swap:          4.0Gi          0B       4.0Gi
+git --version (exit 0)
+git version 2.53.0
+gcc --version (exit 0)
+gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+g++ --version (exit 0)
+g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+make --version (exit 0)
+GNU Make 4.4.1
+cmake --version: MISSING
+ninja --version: MISSING
+pip3 --version (exit 0)
+pip 25.1.1 from /usr/lib/python3/dist-packages/pip (python 3.14)
+uv --version (exit 0)
+uv 0.13.8 (x86_64-unknown-linux-gnu)
+openssl version (exit 0)
+OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026)
+ssh -V (exit 0)
+OpenSSH_10.2p1 Ubuntu-2ubuntu3.8, OpenSSL 3.5.5 27 Jan 2026
+nft --version (exit 0)
+nftables v1.1.6 (Commodore Bullmoose #7)
+openvpn --version: MISSING
+ros2: MISSING
+gz: MISSING
+ign: MISSING
+gazebo: MISSING
+colcon: MISSING
+ROS under /opt/ros: NONE FOUND
+Python venv: FOUND
+Python ensurepip: MISSING
+Python pytest: MISSING
+Python fastapi: MISSING
+Python rclpy: MISSING
+
+Local interface states
+lo UNKNOWN
+eth0 UP
+loopback0 UP
+docker0 DOWN
+IPv4 default route entries: 1
+
+RK3588 SSH: NOT REQUESTED (provide --rk-host to probe an authorized endpoint)
+
+[Authorized RK3588 endpoint probe]
+TCP connection to the supplied port 22 succeeded; SSH-2.0-OpenSSH_8.8 banner received.
+Initial OpenSSH strict host key check exit 255: no known ED25519 host key.
+Host ED25519 SHA256 fingerprint matched the value supplied from the board console.
+Verified-host SSH connection exit 255: Permission denied (publickey,password,keyboard-interactive).
+Authenticated remote inventory has not run.
