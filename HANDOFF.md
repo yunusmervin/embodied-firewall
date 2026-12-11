@@ -16,7 +16,7 @@ The user and agents work sequentially in the same repository. When the user or c
 
 ## Global delivery snapshot
 
-- Overall project: G6 accepted by the user. ROB-008 is DONE for the signed-off delivery scope of Dashboard control with simulation and real Go2 modes. See [phase plan](PLANS.md), [task ledger](TASKS.md), [progress log](docs/progress/current.md), and [G6 report](harness/reports/G6-acceptance.md).
+- Overall project: G6 accepted by the user. ROB-008 is DONE for the signed-off delivery scope of Dashboard control with simulation and real Go2 modes. The reviewed source, tests, public configuration, and sanitized evidence are committed on `main` as `26e3756` (`Add Go2 onboard control and resilient dual-mode dashboard`). See [phase plan](PLANS.md), [task ledger](TASKS.md), [progress log](docs/progress/current.md), and [G6 report](harness/reports/G6-acceptance.md).
 - P0–P5: recorded complete in `TASKS.md` (48/53 cards marked DONE overall).
 - P6: ROB-001 through ROB-008 recorded DONE. ROB-009 is WAITING_USER for the deferred action-signature / park-network permissions isolation scope. Do not treat that deferred scope as a prerequisite to the accepted G6 delivery unless the user reopens it.
 - P7: DSH-001 is READY. DSH-002 through DSH-004 are TODO and depend on earlier P7 cards. The user has previously asked to defer P7. Do not start it without renewed direction.
@@ -33,7 +33,7 @@ Fix the real Go2 forward motion path after the Dashboard reported `move_forward`
 - GO2TOOLS history independently records the same sequence: initial `marker=1002` made no translation, its stop path called `StopMove`, the marker became 100, and later Sport movement succeeded. The adapter now performs a bounded pre-motion sequence: confirm ready/stationary, call SDK `StopMove` and require `rpc_rc=0`, re-read fresh readiness and marker, then invoke `dis_move --direct` exactly once. It never interprets or hard-codes marker values and never automatically retries a failed relative movement.
 - Existing conservative handling remains: SDK stop acknowledgement plus fresh independent stationary telemetry avoids a redundant protective latch after a stall; uncertain or stale state still triggers the protective stop. Motion failure diagnostics now also retain `motion_mode_rc`, `motion_mode_form`, and `motion_mode_name` when supplied by `robot_state`.
 - The Dashboard conditional “解除保护停止” button remains available for a genuine latch and is enabled only with fresh stationary telemetry.
-- Runtime `DIRECT_SPORT` diagnostics from the failed request prove that the installed GO2TOOLS artifact implemented the `--direct` path. The corresponding local implementation was introduced by Components-0-GO2TOOLS commit `4677bf3`. Exact installed source/binary hashes could not be checked because the BatchMode Jetson SSH probe was rejected (`publickey,password`); no credentials were guessed.
+- Runtime `DIRECT_SPORT` diagnostics from the failed request prove that the installed GO2TOOLS artifact implemented the `--direct` path. The corresponding local implementation was introduced by Components-0-GO2TOOLS commit `4677bf3`. Installed `main.cpp` and `dis_move.cpp` SHA-256 hashes later matched the local source exactly; the installed binary hash was recorded, but no local binary baseline was available for comparison.
 - A paired administrator Dashboard is live for user-driven acceptance, with both Go2 simulation/RViz and the real Go2/camera. The user's standing launch preference is **administrator mode with both simulation and real dog enabled by default**; omit `--no-with-simulation` for future Dashboard launches. The real side uses `/home/unitree/IIE-PI/Projects-0-UNITREEGO2/components/go2_tools` and automatic session clock calibration. The new forward-motion sequence remains unaccepted until its physical result is recorded.
 
 - Log review of the first paired acceptance found two failed motion requests: backward `0d20de2369814b58b3deacdcbfec230e` and right turn `054305c07cdb432285ba299e99570c93`. RK3588 allowed both; Jetson returned `sdk_unavailable`, so these were not policy denials. The service serialized motion/posture but allowed monitor `get_pose/status` SDK subprocesses concurrently with motion. All SDK dispatch is now serialized, while independent stop/cancellation remains available. Unrecognized SDK `RESULT success=0` now maps to `motion_unconfirmed` and retains bounded SDK reason/motion measurements instead of generic tool-unavailable reporting. The exact old right-turn C++ failure text was not persisted, so hardware retest is still required to prove the race fix and identify any independent final-pose tolerance issue.
@@ -50,7 +50,8 @@ Fix the real Go2 forward motion path after the Dashboard reported `move_forward`
 - `git diff --check` and `.venv/bin/python -m compileall -q robot gateway protocols harness/acceptance` passed.
 - A read-only Jetson source/hash/status probe through the configured RK3588 hop failed authentication in BatchMode. It established no current device telemetry and sent no robot command.
 - Previous browser verification had confirmed the recovery button displayed and enabled while real status reported stationary with the stop latch set. No browser or hardware session was started in this turn.
-- Node.js remains unavailable in this WSL environment; no new Dashboard JavaScript change was made in this turn.
+- `harness/acceptance/check_go2_delivery.sh` passed its offline delivery checks before the `26e3756` commit, including 61 deployment tests, 61 hardware tests, and 8 delivery assertions. Shell syntax checks passed for the deployment and Go2 acceptance scripts.
+- Node.js is unavailable in this WSL environment; Dashboard changes were verified through live Chromium/Playwright checks rather than `node --check`.
 
 ## Live session
 
@@ -64,20 +65,11 @@ Historical logs remain under `harness/reports/local/go2-live-hxoc1hcv/`; earlier
 
 The real session launcher uses the configured lab environment, user-provided SSH fingerprint, and the authorized Jetson account through its environment/askpass path. Read `docs/deployment/p6-go2.md` and `harness/acceptance/go2_live.py`. Do not copy credentials into this handoff or Git.
 
-## Worktree caution
+## Worktree state
 
-The repository had a large set of pre-existing modified and untracked files before this handoff task. They include project docs, Dashboard, gateway, task cards, acceptance harnesses, real Go2 support, and evidence. Preserve all of them. Do not reset, clean, bulk-stage, or commit unrelated files. The current task's recent edits are in:
+The user requested that all reviewed current code be committed to `main`. Commit `26e3756` contains the formerly broad shared work: project docs, Dashboard, gateway, task cards, acceptance harnesses, real Go2 support, tests, and sanitized evidence. Temporary logs, credentials, local configuration, and runtime data remain ignored and were not committed. This handoff update records the resulting baseline; check `git status --short` before any new edit and preserve subsequent user work.
 
-- `robot/go2_adapter.py`
-- `tests/unit/test_go2_adapter.py`
-- `cloud/frontend/index.html`
-- `cloud/frontend/assets/dashboard.js`
-- `harness/acceptance/hil.py`
-- `harness/acceptance/go2_live.py`
-- `harness/acceptance/dashboard_live.py`
-- `docs/deployment/p6-go2.md`
-
-The latest pre-motion StopMove edits are in `robot/go2_adapter.py`, `tests/unit/test_go2_adapter.py`, `robot/go2_transport.py`, `gateway/transport/service.py`, and `docs/deployment/p6-go2.md`. Earlier task edits also touched the files below. Some already contained changes from earlier tasks, so inspect diffs carefully before attributing whole-file changes to this task; several Go2 files are untracked and have no Git baseline.
+Recent resilience changes cover `robot/go2_adapter.py`, `robot/go2_transport.py`, `gateway/transport/service.py`, `harness/acceptance/go2_live.py`, `cloud/frontend/assets/dashboard.js`, and their tests and deployment/handoff documentation. Do not infer hardware acceptance from the committed implementation alone.
 
 ## Next concrete work for Codex
 
