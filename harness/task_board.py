@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PHASES = ("P0-project", "P1-environment", "P2-hil", "P3-security", "P4-cloud", "P5-delivery")
+PHASES = ("P0-project", "P1-environment", "P2-hil", "P3-security", "P4-cloud", "P5-delivery", "P6-go2-onboard", "P7-agent-control")
 STATES = ("TODO", "READY", "RUNNING", "TESTING", "DONE", "BLOCKED", "WAITING_USER")
 LIST_FIELDS = (
     "dependencies", "inputs", "implementation_steps", "deliverables",

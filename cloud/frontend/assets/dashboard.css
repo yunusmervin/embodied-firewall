@@ -163,3 +163,82 @@ body { min-height: 100vh; }
   width: 100%; height: clamp(110px, 21vh, 246px);
   object-fit: contain; background: transparent; transform: none;
 }
+
+.platform-scenes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  list-style: none;
+  height: clamp(110px, 21vh, 246px);
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  box-sizing: border-box;
+}
+.platform-scenes li {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  padding: 2px 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: radial-gradient(ellipse at 50% 38%, #17374c, #0b192c 78%);
+}
+.platform-scenes .simulation-scene { border-color: #34849a; }
+.topology .node .platform-scenes img {
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+}
+.platform-scenes strong { font-size: clamp(.64rem, 1.05vw, 1rem); }
+@media (max-width: 780px) {
+  .platform-scenes { gap: 2px; padding-inline: 2px; }
+  .platform-scenes li { padding-inline: 0; }
+}
+
+.topology .node .security-box-board { object-fit: contain; }
+
+.topology .gateway-node {
+  border-color: #478994;
+  background: radial-gradient(ellipse at 50% 42%, #1e4351, #102438 62%, #0b192c);
+  box-shadow: 0 0 22px #38c4d12b, inset 0 0 0 1px #90eff21a;
+}
+.topology .gateway-node strong { color: #b9f8fc; }
+.topology .node .security-box-board {
+  height: clamp(132px, 25vh, 290px);
+  padding: 4px;
+  box-sizing: border-box;
+}
+@media (min-width: 781px) {
+  .topology { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.24fr) auto minmax(0, 1fr); }
+}
+
+#gateway-board-view {
+  display: block;
+  position: relative;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+#gateway-board-view .security-box-board {
+  height: clamp(145px, 28vh, 324px);
+  padding: 2px;
+  background: transparent;
+}
+#gateway-board-view span {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: #b9f8fc;
+  background: #0b192c;
+}
+
+
+.platform-status { color: var(--muted); font-size: .73rem; }
+.platform-status.online { color: #83f0c8; }
+
+#go2-camera-image { width: 100%; height: auto; border-radius: 6px; }

@@ -9,7 +9,7 @@ case "$mode" in
     screen)
         docker image inspect embodied-firewall/rviz-stream:local >/dev/null ||
             { printf 'Build the RViz stream image using docs/deployment/p5-lab.md.\n' >&2; exit 2; }
-        options=(--open-dashboard --dashboard-admin --rviz-stream)
+        options=(--open-dashboard --dashboard-admin --rviz-stream --keep-open)
         ;;
     *) printf 'Usage: deployment/lab.sh {verify|dashboard|screen}\n' >&2; exit 2 ;;
 esac

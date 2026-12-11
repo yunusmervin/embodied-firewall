@@ -18,6 +18,7 @@ from gateway.crypto.transport import Transport, identify, watch_session
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 
+from protocols.go2_onboard import MOTION_ACTIONS, MOTION_CHECKS, MOTION_TIMEOUT
 from protocols.efw import (
     MAX_FRAME, Frame, Link, ProtocolError, error_result, heartbeats,
     unique_fields, valid_command, valid_id,
@@ -36,6 +37,7 @@ class Center:
         self.online = False
         self.snapshot = None
         self.robot_tls = None
+        self.onboard_status = None
         self.management_view = None
         self.last_state_at = None
         self.record = lambda *_args, **_fields: None
@@ -66,6 +68,7 @@ class Center:
                 self.online = False
                 self.snapshot = None
                 self.robot_tls = None
+                self.onboard_status = None
                 self.management_view = None
                 self.last_state_at = None
                 self.record("gateway_disconnected", device_id=self.gateway_id)
@@ -86,6 +89,7 @@ class Center:
                 changed = self.online != frame.payload["online"]
                 self.online = frame.payload["online"]
                 self.robot_tls = frame.payload.get("tls")
+                self.onboard_status = frame.payload.get("onboard_status")
                 if changed:
                     self.record("device_online" if self.online else "device_offline",
                                 device_id=self.robot_id, tls=self.robot_tls)
@@ -133,18 +137,21 @@ class Center:
 
     async def exchange(self, request):
         link = self.link
-        if link is None or (request.kind == "command" and not self.online):
+        stopping = self.robot_id == "go2-real" and request.kind == "command" and request.payload["action"] == "stop"
+        if link is None or (request.kind == "command" and not self.online and not stopping):
             return error_result(request, "offline")
         if request.kind == "management" and self.transport is None:
             return error_result(request, "denied")
-        if self.pending:
+        if self.pending and (not stopping or any(
+                frame.payload["action"] == "stop" for frame, _ in self.pending.values())):
             return error_result(request, "busy")
         future = asyncio.get_running_loop().create_future()
         self.pending[request.request_id] = request, future
         try:
             LOG.info("sent request_id=%s action=%s", request.request_id, request.payload["action"])
             await link.write(request)
-            result = await asyncio.wait_for(future, 5)
+            timeout = MOTION_TIMEOUT + 11 if request.payload["action"] in MOTION_ACTIONS else 7 if stopping else 5
+            result = await asyncio.wait_for(future, timeout)
             LOG.info("received request_id=%s ok=%s", request.request_id, result.payload["ok"])
             return result
         except asyncio.TimeoutError:
@@ -157,7 +164,7 @@ class Center:
             self.pending.pop(request.request_id, None)
 
 
-def create_app(center, bind, port, api_token=None, *, management=None, admin_token=None, demo_rotation=None, rviz_frame=None):
+def create_app(center, bind, port, api_token=None, *, management=None, admin_token=None, demo_rotation=None, rviz_frame=None, go2_camera_frame=None, go2_posture=False, go2_motion=False):
     @asynccontextmanager
     async def lifespan(app):
         options = center.transport.incoming() if center.transport else {}
@@ -191,7 +198,7 @@ def create_app(center, bind, port, api_token=None, *, management=None, admin_tok
     if management is not None:
         from cloud.backend.management import attach
         center.record = management.record
-        attach(app, center, management, check_operator, demo_rotation=demo_rotation, rviz_frame=rviz_frame)
+        attach(app, center, management, check_operator, demo_rotation=demo_rotation, rviz_frame=rviz_frame, go2_camera_frame=go2_camera_frame, go2_posture=go2_posture, go2_motion=go2_motion)
 
     @app.get("/devices/{device_id}")
     async def device(device_id: str, request: Request):
@@ -216,7 +223,19 @@ def create_app(center, bind, port, api_token=None, *, management=None, admin_tok
             raise HTTPException(422, "invalid JSON command") from error
         if not valid_command(payload):
             raise HTTPException(422, "invalid command")
-        if management is not None and not management.enabled(device_id):
+        if payload["action"] in MOTION_ACTIONS or (device_id == "go2-real" and payload["action"] in ("stop", "resume_motion")):
+            if device_id != "go2-real" or not go2_motion:
+                raise HTTPException(403, "true Go2 motion is disabled")
+            check_operator(request, admin=True)
+        if payload["action"] in MOTION_CHECKS:
+            if device_id != "go2-real":
+                raise HTTPException(403, "Go2 SDK verification requires the real device")
+            check_operator(request, admin=True)
+        if device_id == "go2-real" and payload["action"] in ("stand", "crouch"):
+            if not go2_posture:
+                raise HTTPException(403, "true Go2 posture commands are disabled")
+            check_operator(request, admin=True)
+        if management is not None and not management.enabled(device_id) and not (device_id == "go2-real" and payload["action"] == "stop"):
             raise HTTPException(409, "device disabled in management")
         frame = await center.issue(payload)
         return {"device_id": frame.device_id, "request_id": frame.request_id, **frame.payload}
@@ -236,6 +255,9 @@ def main():
     parser.add_argument("--staged-robot-certificate", type=Path)
     parser.add_argument("--demo-rotation-dir", type=Path)
     parser.add_argument("--rviz-frame", type=Path)
+    parser.add_argument("--go2-camera-frame", type=Path)
+    parser.add_argument("--go2-posture", action="store_true")
+    parser.add_argument("--go2-motion", action="store_true")
     parser.add_argument("--baseline-policy", type=Path)
     parser.add_argument("--gateway-bind", type=ipaddress.IPv4Address, required=True)
     parser.add_argument("--gateway-port", type=int, default=48438)
@@ -244,6 +266,8 @@ def main():
     parser.add_argument("--robot-id", default="go2-sim")
     parser.add_argument("--api-port", type=int, default=8000)
     args = parser.parse_args()
+    if args.go2_motion and not args.go2_posture:
+        parser.error("--go2-motion requires --go2-posture")
     if args.gateway_bind.is_unspecified or not all(valid_id(v) for v in (args.gateway_id, args.robot_id)):
         parser.error("explicit gateway bind address and valid IDs required")
     logging.basicConfig(level=logging.INFO, format="%(name)s %(message)s")
@@ -278,7 +302,8 @@ def main():
             management.bootstrap_policy(args.baseline_policy)
     center = Center(str(args.gateway_ip), args.gateway_id, args.robot_id, transport)
     app = create_app(center, str(args.gateway_bind), args.gateway_port, token,
-                     management=management, admin_token=admin_token, demo_rotation=demo_rotation, rviz_frame=args.rviz_frame)
+                     management=management, admin_token=admin_token, demo_rotation=demo_rotation, rviz_frame=args.rviz_frame,
+                     go2_camera_frame=args.go2_camera_frame, go2_posture=args.go2_posture, go2_motion=args.go2_motion)
     uvicorn.run(app, host="127.0.0.1", port=args.api_port)
 
 

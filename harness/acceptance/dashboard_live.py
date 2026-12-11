@@ -34,7 +34,7 @@ def debug_endpoint(profile, process):
     raise RuntimeError("Windows Edge debugging endpoint unavailable")
 
 
-def open_dashboard(url, token, *, duration, administrator=False):
+def open_dashboard(url, token, *, duration, administrator=False, onboard=False, motion=False, simulation=None):
     if not EDGE.is_file():
         raise RuntimeError("Microsoft Edge is unavailable on the Windows host")
     with tempfile.TemporaryDirectory(prefix="efw-dashboard-", dir=windows_local_appdata(),
@@ -57,20 +57,44 @@ def open_dashboard(url, token, *, duration, administrator=False):
                     if page is None:
                         page = browser.contexts[0].new_page()
                         page.goto(url)
+                    if simulation:
+                        simulation_url, simulation_token = simulation
+                        page.goto(simulation_url)
+                        page.evaluate("([peer, credential]) => { sessionStorage.setItem('efw-peer', peer); "
+                                      "sessionStorage.setItem('efw-demo-admin', credential); }", [url, simulation_token])
+                        page.reload()
+                        expect(page.locator("#identity")).to_have_text("管理员")
+                        expect(page.locator("#rviz-live-image")).to_have_js_property("complete", True)
+                        expect(page.locator("#rviz-live-image")).to_be_visible(timeout=60000)
+                        expect(page.locator("#screen-links")).to_have_text("2 / 2", timeout=45000)
+                        page.select_option("#device", "peer-scene")
+                        page.wait_for_url(url + "/")
+                        page.evaluate("peer => sessionStorage.setItem('efw-peer', peer)", simulation_url)
                     field = page.get_by_label("访问令牌")
                     expect(field).to_be_visible()
                     field.evaluate("(element, secret) => {element.value = secret;}", token)
                     page.get_by_role("button", name="登录").click()
                     expect(page.locator("#identity")).to_have_text("管理员" if administrator else "操作员")
                     expect(page.locator("#cloud-link")).to_have_text("TLSv1.3 · 双向认证", timeout=18000)
-                    expect(page.locator("#robot-link")).to_have_text("TLSv1.3 · 双向认证", timeout=24000)
-                    expect(page.locator("#device-state")).to_contain_text("12", timeout=24000)
-                    if administrator:
+                    if onboard:
+                        expect(page.locator("#screen-links")).to_have_text("1 / 1", timeout=24000)
+                        expect(page.locator("#robot-link")).to_contain_text("请求已认证", timeout=24000)
+                        expect(page.locator("#go2-camera-image")).to_be_visible(timeout=24000)
+                        expect(page.locator("#go2-camera-image")).to_have_attribute("src", re.compile("^blob:"))
+                        move = expect(page.locator('[data-command="move"]'))
+                        if motion:
+                            expect(page.locator("#go2-motion-note")).to_be_visible()
+                        else:
+                            move.to_be_disabled()
+                    else:
+                        expect(page.locator("#robot-link")).to_have_text("TLSv1.3 · 双向认证", timeout=24000)
+                        expect(page.locator("#device-state")).to_contain_text("12", timeout=24000)
+                    if administrator and not onboard:
                         expect(page.locator("#certificate-list").get_by_text("待激活", exact=True)).to_be_visible()
                         page.locator("#certificates").scroll_into_view_if_needed()
                     page.bring_to_front()
                     print(f"Dashboard open in Windows Edge: {url}; authenticated {'administrator' if administrator else 'operator'}; Go2 online", flush=True)
-                    deadline = time.monotonic() + duration
+                    deadline = float("inf") if duration is None else time.monotonic() + duration
                     while browser.is_connected() and not page.is_closed() and time.monotonic() < deadline:
                         page.wait_for_timeout(1000)
                 finally:

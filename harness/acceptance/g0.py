@@ -60,7 +60,7 @@ def task_mechanism():
         r"^\*\*([A-Z]{3}-\d{3})｜[^\n]+\*\*\n\n- 依赖：([^\n]+)", taskbook, re.M,
     ):
         expected[task_id] = re.findall(r"[A-Z]{3}-\d{3}", dependency_line)
-    require(len(cards) == len(expected) == 40, "expected exactly 40 task cards and taskbook entries")
+    require(len(cards) == len(expected), "task card count differs from the taskbook")
     require({task_id: card["dependencies"] for task_id, card in cards.items()} == expected,
             "task IDs or dependencies differ from the taskbook")
     require((ROOT / "TASKS.md").read_text() == ledger_text(cards), "run status.sh --write to refresh TASKS.md")

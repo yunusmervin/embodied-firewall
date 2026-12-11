@@ -39,6 +39,19 @@ flowchart TD
   TST_005["TST-005 · 自动化部署与运维"]
   TST_006["TST-006 · 最终 Demo 场景"]
   TST_007["TST-007 · 项目交付与技术总结"]
+  ROB_001["ROB-001 · 真狗接入边界与接口清单"]
+  ROB_002["ROB-002 · Go2 SDK 适配器与替身测试"]
+  ROB_003["ROB-003 · 机载网关与 Jetson 专用链路"]
+  ROB_004["ROB-004 · 真机模式 Dashboard 与审计"]
+  ROB_005["ROB-005 · RK3588 机载部署与回滚"]
+  ROB_006["ROB-006 · 真狗只读联调"]
+  ROB_007["ROB-007 · 真机安全控制验收"]
+  ROB_008["ROB-008 · 真狗迁移交付与 G6 验收"]
+  ROB_009["ROB-009 · 动作签名与园区业务权限隔离"]
+  DSH_001["DSH-001 · DSH 任务授权与小脑动作校验"]
+  DSH_002["DSH-002 · Jetson 小脑与本体执行权限隔离"]
+  DSH_003["DSH-003 · 真实 LLM 接入与任务审计展示"]
+  DSH_004["DSH-004 · 小脑接入交付与 G7 验收"]
   PRJ_001 --> PRJ_002
   PRJ_002 --> PRJ_003
   PRJ_003 --> PRJ_004
@@ -97,3 +110,19 @@ flowchart TD
   TST_004 --> TST_006
   TST_005 --> TST_006
   TST_006 --> TST_007
+  TST_007 --> ROB_001
+  ROB_001 --> ROB_002
+  ROB_001 --> ROB_003
+  ROB_002 --> ROB_003
+  ROB_003 --> ROB_004
+  ROB_003 --> ROB_005
+  ROB_005 --> ROB_006
+  ROB_004 --> ROB_007
+  ROB_006 --> ROB_007
+  ROB_007 --> ROB_008
+  ROB_003 --> ROB_009
+  ROB_006 --> ROB_009
+  ROB_008 --> DSH_001
+  DSH_001 --> DSH_002
+  DSH_002 --> DSH_003
+  DSH_003 --> DSH_004

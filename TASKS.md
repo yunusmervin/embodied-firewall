@@ -3,9 +3,9 @@
 由任务卡生成。依赖全部完成时，TODO 卡在账本和调度视图中显示为 READY。
 阶段验收门以 [PLANS.md](PLANS.md) 为准。
 
-当前未完成任务所属阶段为 交付。完成 40/40，剩余 0。
+当前未完成任务所属阶段为 P6。完成 48/53，剩余 5。
 
-TODO 0 · READY 0 · RUNNING 0 · TESTING 0 · DONE 40 · BLOCKED 0 · WAITING_USER 0
+TODO 3 · READY 1 · RUNNING 0 · TESTING 0 · DONE 48 · BLOCKED 0 · WAITING_USER 1
 
 [阶段进度、测试、硬件与审批记录](docs/progress/current.md) · [完整依赖图](docs/architecture/task-dependencies.mmd)
 
@@ -51,3 +51,16 @@ TODO 0 · READY 0 · RUNNING 0 · TESTING 0 · DONE 40 · BLOCKED 0 · WAITING_U
 | [TST-005 自动化部署与运维](tasks/P5-delivery/TST-005.md) | P5 | DONE | TST-001 |
 | [TST-006 最终 Demo 场景](tasks/P5-delivery/TST-006.md) | P5 | DONE | TST-002, TST-003, TST-004, TST-005 |
 | [TST-007 项目交付与技术总结](tasks/P5-delivery/TST-007.md) | P5 | DONE | TST-006 |
+| [ROB-001 真狗接入边界与接口清单](tasks/P6-go2-onboard/ROB-001.md) | P6 | DONE | TST-007 |
+| [ROB-002 Go2 SDK 适配器与替身测试](tasks/P6-go2-onboard/ROB-002.md) | P6 | DONE | ROB-001 |
+| [ROB-003 机载网关与 Jetson 专用链路](tasks/P6-go2-onboard/ROB-003.md) | P6 | DONE | ROB-001, ROB-002 |
+| [ROB-004 真机模式 Dashboard 与审计](tasks/P6-go2-onboard/ROB-004.md) | P6 | DONE | ROB-003 |
+| [ROB-005 RK3588 机载部署与回滚](tasks/P6-go2-onboard/ROB-005.md) | P6 | DONE | ROB-003 |
+| [ROB-006 真狗只读联调](tasks/P6-go2-onboard/ROB-006.md) | P6 | DONE | ROB-005 |
+| [ROB-007 真机安全控制验收](tasks/P6-go2-onboard/ROB-007.md) | P6 | DONE | ROB-004, ROB-006 |
+| [ROB-008 真狗迁移交付与 G6 验收](tasks/P6-go2-onboard/ROB-008.md) | P6 | DONE | ROB-007 |
+| [ROB-009 动作签名与园区业务权限隔离](tasks/P6-go2-onboard/ROB-009.md) | P6 | WAITING_USER | ROB-003, ROB-006 |
+| [DSH-001 DSH 任务授权与小脑动作校验](tasks/P7-agent-control/DSH-001.md) | P7 | READY | ROB-008 |
+| [DSH-002 Jetson 小脑与本体执行权限隔离](tasks/P7-agent-control/DSH-002.md) | P7 | TODO | DSH-001 |
+| [DSH-003 真实 LLM 接入与任务审计展示](tasks/P7-agent-control/DSH-003.md) | P7 | TODO | DSH-002 |
+| [DSH-004 小脑接入交付与 G7 验收](tasks/P7-agent-control/DSH-004.md) | P7 | TODO | DSH-003 |

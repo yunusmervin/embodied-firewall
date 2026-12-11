@@ -13,3 +13,5 @@
 部署拓扑、通信方向和验证范围见 [架构说明](docs/architecture/topology.md)。WSL 的实测版本和软件选型依据见 [环境基线](docs/development/environment-baseline.md)。
 
 计划采用 Python asyncio、FastAPI、SQLite、轻量 Web 界面和 OpenSSL TLS 1.3。仿真版本以当前宿主系统兼容性及模型测试为准。nftables 和 VPN 由隔离任务评估。网关硬件密码能力依实测结果确认。
+
+真机部署采用 RK3588 机载网关与 Jetson 本体执行服务。P6 验收端云直控，P7 接入 DSH 和 Jetson 小脑，复用 RK3588 动作校验和 Jetson 执行入口。详见 [Go2 部署与信任边界](docs/architecture/go2-onboard.md)。

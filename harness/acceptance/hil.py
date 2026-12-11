@@ -48,7 +48,7 @@ if not size or len(package) != size:
     raise RuntimeError('incomplete gateway package')
 
 def watch_disconnect():
-    source.read(1)
+    os.read(source.fileno(), 1)
     os.kill(os.getpid(), signal.SIGTERM)
 
 threading.Thread(target=watch_disconnect, daemon=True).start()
@@ -69,7 +69,7 @@ with tempfile.TemporaryDirectory(prefix='efw-hil-') as work:
 def gateway_binary(secure_directory=None):
     data = io.BytesIO()
     with zipfile.ZipFile(data, "w") as package:
-        for name in ("protocols/efw.py", "gateway/transport/service.py", "gateway/audit/events.py",
+        for name in ("protocols/efw.py", "protocols/go2_onboard.py", "gateway/transport/service.py", "gateway/audit/events.py",
                      "gateway/crypto/transport.py", "gateway/identity/registry.py", "gateway/policy/rules.py"):
             package.write(ROOT / name, name)
         if secure_directory:
@@ -242,7 +242,7 @@ def provision(directory):
     return token
 
 
-def run(args, logdir):
+def run(args, logdir, *, dashboard_viewer=None):
     board = args.rk_host
     local = wsl_ip(board)
     print(f"WSL {local}; RK3588 {board}; cloud link TCP/{args.cloud_port}", flush=True)
@@ -278,17 +278,27 @@ def run(args, logdir):
             frames = tls / "frames"
             frames.mkdir(mode=0o700)
             cloud_mode += ["--rviz-frame", str(frames / "rviz.jpg")]
+        cloud_host = "127.0.0.1" if dashboard_viewer else local
+        cloud_peer = "127.0.0.1" if dashboard_viewer else board
         cloud = process([
-            sys.executable, "-m", "cloud.backend.hil", *cloud_mode, "--gateway-bind", local,
-            "--gateway-ip", board, "--gateway-port", str(args.cloud_port), "--api-port", "0",
+            sys.executable, "-m", "cloud.backend.hil", *cloud_mode, "--gateway-bind", cloud_host,
+            "--gateway-ip", cloud_peer, "--gateway-port", str(args.cloud_port), "--api-port", "0",
         ], cloud_log)
         cleanup.callback(stop, cloud)
         url = wait_until(lambda: api_url(cloud_log), label="loopback API")
 
         options = [*board_mode, "--listen-ip", board, "--robot-ip", local,
-                   "--cloud-ip", local, "--cloud-port", str(args.cloud_port)]
-        command = "PYTHONDONTWRITEBYTECODE=1 " + shlex.join(["python3", "-u", "-c", BOOTSTRAP, "1300" if args.open_dashboard else "150", *options])
-        gateway = process([*ssh_arguments(args), command], board_log, stdin=subprocess.PIPE)
+                   "--cloud-ip", cloud_host, "--cloud-port", str(args.cloud_port)]
+        gateway_timeout = 0 if args.keep_open else (1300 if args.open_dashboard else 150)
+        command = "PYTHONDONTWRITEBYTECODE=1 " + shlex.join(
+            ["python3", "-u", "-c", BOOTSTRAP, str(gateway_timeout), *options]
+        )
+        ssh = ssh_arguments(args)
+        if dashboard_viewer:
+            port = args.cloud_port
+            ssh[1:1] = ["-oClearAllForwardings=no", "-oExitOnForwardFailure=yes",
+                        "-R", f"127.0.0.1:{port}:127.0.0.1:{port}"]
+        gateway = process([*ssh, command], board_log, stdin=subprocess.PIPE)
         cleanup.callback(close_gateway, gateway)
         gateway.stdin.write(gateway_binary(tls))
         gateway.stdin.flush()
@@ -331,7 +341,8 @@ def run(args, logdir):
         if args.open_dashboard:
             from harness.acceptance.dashboard_live import open_dashboard
 
-            open_dashboard(url, admin if args.dashboard_admin else token, duration=1200,
+            viewer = dashboard_viewer or open_dashboard
+            viewer(url, admin if args.dashboard_admin else token, duration=None if args.keep_open else 1200,
                            administrator=args.dashboard_admin)
         elif args.benchmark:
             from harness.acceptance.performance import benchmark
@@ -425,7 +436,10 @@ def main():
     browser.add_argument("--recovery", action="store_true", help="interrupt and restart the temporary robot adapter")
     parser.add_argument("--dashboard-admin", action="store_true", help="log in as temporary demo administrator")
     parser.add_argument("--rviz-stream", action="store_true", help="render RViz in a private virtual screen")
+    parser.add_argument("--keep-open", action="store_true", help="keep the operator session until its window closes")
     args = parser.parse_args()
+    if args.keep_open and not args.open_dashboard:
+        parser.error("--keep-open requires --open-dashboard")
     if args.rviz_stream and not (args.open_dashboard and args.secure):
         parser.error("--rviz-stream requires --secure --open-dashboard")
     if args.dashboard_admin and not args.open_dashboard:
