@@ -11,8 +11,9 @@ import logging
 import uuid
 import time
 from pathlib import Path
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 
+from cloud.backend.demo_reports import configure_reports, reporter_token
 from cloud.backend.session_metrics import SessionMetrics
 from gateway.audit.events import event
 from gateway.crypto.transport import Transport, identify, watch_session
@@ -195,7 +196,8 @@ def create_app(center, bind, port, api_token=None, *, management=None, admin_tok
             async with server:
                 if demo:
                     demo.nodes.start()
-                yield
+                with app.state.report_lifetime():
+                    yield
         finally:
             if demo:
                 await asyncio.to_thread(demo.close)
@@ -205,6 +207,8 @@ def create_app(center, bind, port, api_token=None, *, management=None, admin_tok
             await asyncio.gather(*handlers, return_exceptions=True)
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+    app.state.report_lifetime = nullcontext
 
     def check_operator(request, *, admin=False):
         if api_token is None and management is None:
@@ -228,18 +232,13 @@ def create_app(center, bind, port, api_token=None, *, management=None, admin_tok
                go2_posture=go2_posture, go2_motion=go2_motion,
                security_lab=center.robot_id == "go2-sim" and rviz_frame is not None)
 
-        if center.robot_id == "go2-real" and os.getenv("EFW_DEMO_PROXY") == "1":
+        proxy = center.robot_id == "go2-real" and os.getenv("EFW_DEMO_PROXY") == "1"
+        reports = center.robot_id == "go2-real" and os.getenv("EFW_REPORT_BIND")
+        if proxy or reports:
+            reporter = reporter_token(admin_token, api_token)
+        if proxy:
             from cloud.backend.demo_service import attach_demo, configured_demo
             demo = configured_demo()
-            reporter_file = os.getenv("EFW_REPORTER_FILE")
-            reporter = None
-            if reporter_file:
-                path = Path(reporter_file)
-                if path.stat().st_mode & 0o077:
-                    raise ValueError("private reporter credential required")
-                reporter = path.read_bytes().strip()
-                if len(reporter) < 32 or reporter in (admin_token, api_token):
-                    raise ValueError("separate reporter credential required")
             attach_demo(app, demo, check_operator, reporter)
 
             def record(kind, **fields):
@@ -251,6 +250,9 @@ def create_app(center, bind, port, api_token=None, *, management=None, admin_tok
                         LOG.warning("OTA dashboard behavior event not recorded")
 
             center.record = record
+
+        if reports:
+            app.state.report_lifetime = configure_reports(app, demo, check_operator, reporter)
 
     @app.get("/devices/{device_id}")
     async def device(device_id: str, request: Request):

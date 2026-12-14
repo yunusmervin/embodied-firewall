@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import uvicorn
@@ -17,6 +17,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
+from cloud.backend.demo_reports import configure_reports, reporter_token
 from cloud.backend.demo_service import attach_demo, configured_demo
 from gateway.crypto.pki import write_new
 
@@ -40,6 +41,9 @@ def standalone(demo, admin, reporter):
 
     app.mount("/static",StaticFiles(directory=FRONTEND/"assets"))
     attach_demo(app,demo,authenticate,reporter)
+    app.state.report_lifetime = nullcontext
+    if os.getenv("EFW_REPORT_BIND"):
+        app.state.report_lifetime = configure_reports(app, demo, authenticate, reporter_token(admin, reporter))
     return app
 
 
@@ -67,7 +71,8 @@ def serve(demo):
             if not server.started:
                 raise TimeoutError("API startup")
             print(f"OTA console {url} | reporter credential file {path}",flush=True)
-            yield url,admin.decode()
+            with app.state.report_lifetime():
+                yield url,admin.decode()
         finally:
             server.should_exit = True
             worker.join(6)

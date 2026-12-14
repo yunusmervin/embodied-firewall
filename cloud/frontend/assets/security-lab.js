@@ -75,16 +75,15 @@
   }
   function renderTraffic(session, batch) {
     const gw=data?.gateway;
-    const local=gw?.local;
     const both=session && gw?.robot_tls==="TLSv1.3";
-    field("crypto").textContent=both?"双段 mTLS":session?"中心与网关已认证":"等待网关连接";
+    field("crypto").textContent=both?"双段 mTLS":session?"数据中心与网关已认证":"等待网关连接";
     field("crypto").classList.toggle("ok",!!both);
-    field("cipher").textContent="中心 ↔ 网关 · "+(session?"TLS 1.3 · "+(session.cipher||"套件未回传"):"等待协商");
-    field("gateway").textContent=local?"本机网关":"安全网关";
+    field("cipher").textContent="数据中心 ↔ 具身防火墙 · "+(session?"TLS 1.3 · "+(session.cipher||"套件未回传"):"等待协商");
+    field("gateway").textContent="具身防火墙";
     renderFlows("lab",session,batch?.streams);
   }
   function renderBatch(batch){
-    const text=batch?"本机样本 "+batch.streams.length+"/"+batch.total+" 通过 · "+batch.elapsed_ms+" ms":"本机 AES-256-GCM 样本未验证";
+    const text=batch?"本机样本 "+batch.streams.length+"/"+batch.total+" 通过 · "+batch.elapsed_ms+" ms":"AES-256-GCM · 本地演示";
     field("result").textContent=text;
   }
   async function refresh(run=false){

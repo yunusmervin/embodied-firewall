@@ -6,14 +6,31 @@
   <title>具身防火墙 · 管理中心</title>
   <link rel="stylesheet" href="/static/dashboard.css?v=audit-flash-3">
   <link rel="stylesheet" href="/static/ota-panel.css?v=9">
-  <script defer src="/static/ota-panel.js?v=11"></script>
-  <script defer src="/static/dashboard.js?v=paired9"></script>
+  <script defer src="/static/ota-panel.js?v=16"></script>
+  <script defer src="/static/dashboard.js?v=paired16"></script>
   <link rel="stylesheet" href="/static/security-lab.css?v=flows5">
-  <script defer src="/static/security-lab.js?v=flows4"></script>
+  <script defer src="/static/security-lab.js?v=flows6"></script>
+  <link rel="stylesheet" href="/static/operations.css?v=7">
+  <script defer src="/static/operations.js?v=6"></script>
 </head>
 <body>
 <header class="mast">
-  <div class="container heading"><div><p class="brand">EMBODIED FIREWALL</p><h1>具身防火墙 · 安全运行大屏</h1></div><div class="mast-actions"><div id="identity" class="session" hidden>未登录</div><span id="fullscreen-status" role="status" hidden></span><button id="ota-review" type="button" class="secondary admin-only" hidden>OTA 防护效果</button><button id="ota-launch" type="button" hidden>OTA 攻防演示</button><button id="fullscreen" type="button" class="secondary" title="进入全屏，也可按 F11" hidden>进入全屏</button><button id="logout" type="button" class="secondary" hidden>退出</button></div></div>
+  <div class="container heading">
+    <div><p class="brand">EMBODIED FIREWALL</p><h1>具身防火墙 · 安全运营中心</h1></div>
+    <nav class="domain-nav" aria-label="安全模块">
+      <button id="ota-review" type="button" class="admin-only" hidden>系统安全</button>
+      <button type="button" data-domain="space">空间安全</button>
+      <button type="button" data-domain="data">数据安全</button>
+      <button type="button" data-domain="behavior">行为安全</button>
+    </nav>
+    <div class="mast-actions">
+      <div id="identity" class="session" hidden>未登录</div>
+      <span id="fullscreen-status" role="status" hidden></span>
+      <button id="ota-launch" type="button" hidden>OTA 攻防演示</button>
+      <button id="fullscreen" type="button" class="secondary" title="进入全屏，也可按 F11" hidden>进入全屏</button>
+      <button id="logout" type="button" class="secondary" hidden>退出</button>
+    </div>
+  </div>
 </header>
 <main class="container">
   <form id="login" class="login card"><div><h2>连接管理中心</h2><label for="token">访问令牌</label></div><input id="token" type="password" autocomplete="off" required><button>登录</button></form>
@@ -21,35 +38,109 @@
   <div id="workspace" hidden>
     <section class="card screen-summary" aria-label="实时运行总览">
       <div><small id="screen-links-label">双向认证链路</small><strong id="screen-links">—</strong></div>
-      <div><small>网关生效策略</small><strong id="screen-policy">—</strong></div>
+      <div><small>生效策略版本</small><strong id="screen-policy">—</strong></div>
       <div><small id="screen-robot-label">Go2 仿真状态</small><strong id="screen-robot">—</strong></div>
-      <div><small>当前审计窗口 · 策略拦截</small><strong id="screen-blocked">—</strong></div>
+      <div><small>近期指令拦截</small><strong id="screen-blocked">—</strong></div>
     </section>
     <section class="card" id="topology">
-      <div class="section-heading"><div><h2>安全链路</h2></div><span class="metric">网关策略 <strong id="active-version">—</strong></span></div>
+      <div class="section-heading"><div><h2>安全链路<span class="topology-note">系统网络拓扑</span></h2></div><span class="metric">网关策略 <strong id="active-version">—</strong></span></div>
       <div class="topology">
-        <div class="node"><div class="supernode-photo"><img src="/static/hardware/agentic-rack.svg" alt="无品牌标识的 AI 超节点机柜示意图"></div><span>数据中心</span><strong>Agentic AI 超节点</strong></div>
+        <div class="node"><div class="supernode-photo"><img src="/static/hardware/agentic-rack.svg" alt="无品牌标识的 AI 超节点机柜示意图"></div><span>智能体与策略管理</span><strong>数据中心</strong></div>
         <div class="link" id="cloud-link">—</div>
-        <div class="node gateway-node"><button id="gateway-board-view" class="secondary" type="button" aria-label="查看安全盒子电路板背面"><img class="security-box-board" src="/static/hardware/security-box.svg?v=board-6" alt="安全盒子电路板正面"><span>查看背面</span></button><span id="gateway-location">安全网关</span><strong>安全盒子</strong></div>
+        <div class="node gateway-node"><button id="gateway-board-view" class="secondary" type="button" aria-label="查看安全盒子电路板背面"><img class="security-box-board" src="/static/hardware/security-box.svg?v=board-6" alt="安全盒子电路板正面"><span>查看背面</span></button><span id="gateway-location">身份认证与策略执行</span><strong>具身防火墙</strong></div>
         <div class="link" id="robot-link">—</div>
         <div class="node">
           <ul class="platform-scenes" aria-label="本体应用场景">
             <li class="simulation-scene"><img src="/static/hardware/go2.svg" alt=""><small class="platform-status" id="robot-platform-status">离线</small><strong id="platform-name">机器人</strong></li>
-            <li><img src="/static/hardware/uav.svg" alt=""><small class="platform-status">待接入</small><strong>飞行器</strong></li>
-            <li><img src="/static/hardware/rover.svg" alt=""><small class="platform-status">待接入</small><strong>机器人车</strong></li>
+            <li><img src="/static/hardware/uav.svg" alt=""><small class="platform-status">未连接</small><strong>飞行器</strong></li>
+            <li><img src="/static/hardware/rover.svg" alt=""><small class="platform-status">未连接</small><strong>机器人车</strong></li>
           </ul>
-          <span>具身本体</span><strong>Physical AI 终端</strong>
+          <span>状态上报与动作执行</span><strong>本体设备</strong>
         </div>
       </div>
     </section>
+      <section id="ota-validation" class="card admin-only" tabindex="-1" hidden>
+        <div class="section-heading"><h2 class="domain-title"><span>系统安全</span>OTA 防护与身份认证</h2><span class="empty">具身防火墙历史实测</span></div>
+        <p class="empty" id="ota-archive-source">读取历史预检记录…</p>
+        <div id="ota-archive-metrics" class="ota-summary"></div>
+        <table aria-label="OTA 历史预检结果">
+          <thead><tr><th>请求身份</th><th>网关裁决</th><th>请求编号前缀</th></tr></thead>
+          <tbody id="ota-archive-rows"></tbody>
+        </table>
+      </section>
+    <section id="go2-security" class="security-panels" aria-label="真机安全监测" hidden>
+      <article class="card" tabindex="-1" data-module="space">
+        <header><h2 class="domain-title"><span>空间安全</span>电子围栏与自主避险</h2><span class="lab-pill" id="go2-fence-status">等待真机</span></header>
+        <p class="lab-source">Unitree Go2 · Jetson 本体里程计</p>
+        <div class="lab-kpi">
+          <div>距围栏边界<strong id="go2-gap">—</strong></div>
+          <div>本体位置 X / Y<strong id="go2-xy">—</strong></div>
+          <div>网关围栏策略<strong id="go2-fence-version">—</strong></div>
+        </div>
+        <div class="go2-map-status">
+          <svg width="74" height="74" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M8 24 28 17 52 24 72 17V57L52 64 28 57 8 64Z M28 17V57 M52 24V64"/>
+            <path d="M40 47Q26 30 26 23a14 14 0 1 1 28 0Q54 30 40 47Z" fill="#0b1a2e"/><circle cx="40" cy="23" r="5"/>
+          </svg>
+          <strong id="go2-map-version"></strong>
+        </div>
+      </article>
+      <article class="card" tabindex="-1" data-module="data">
+        <header><h2 class="domain-title"><span>数据安全</span>数据加解密与安全传输</h2><span class="lab-pill" id="go2-crypto-status">等待网关</span></header>
+        <p class="lab-source"><span id="go2-uplink">数据中心至网关</span> · <span id="go2-local-auth">网关至本体</span></p>
+        <div class="lab-kpi">
+          <div>下行加密发送<strong id="go2-sent">—</strong></div>
+          <div>上行解密接收<strong id="go2-received">—</strong></div>
+          <div>指令往返<strong id="go2-time">—</strong></div>
+        </div>
+        <div class="lab-pipeline"><span>数据中心</span><i></i><span>具身防火墙</span><i></i><span>Jetson · Go2</span></div>
+        <table><thead><tr><th>数据类型</th><th>方向</th><th>会话帧数</th><th>最近收发</th></tr></thead>
+          <tbody id="go2-streams"></tbody>
+        </table>
+        <p class="lab-source">摄像头预览独立传输。</p>
+      </article>
+    </section>
+    <section id="security-lab" class="security-panels" hidden aria-label="仿真安全监测">
+      <article class="card" tabindex="-1" data-module="space">
+        <header><h2 class="domain-title"><span>空间安全</span>电子围栏与自主避险</h2><span id="lab-state" class="lab-pill">等待定位</span></header>
+        <p class="lab-source"><span id="lab-frame">仿真仓库 · 等待状态上报</span></p>
+        <div class="lab-kpi">
+          <div>距围栏边界<strong id="lab-gap">—</strong></div>
+          <div>当前位置 X / Y<strong id="lab-xy">—</strong></div>
+          <div>本地监测规则<strong id="lab-policy">—</strong></div>
+        </div>
+        <canvas id="lab-map" width="1200" height="600" aria-label="仓库平面图，显示货架禁区、通道、Go2 位置与移动轨迹"></canvas>
+        <div class="lab-key"><span>实时位置</span><span>行驶轨迹</span><span>货架禁区</span><span id="lab-buffer">缓冲区</span></div>
+      </article>
+      <article class="card" tabindex="-1" data-module="data">
+        <header><h2 class="domain-title"><span>数据安全</span>数据加解密与安全传输</h2><span id="lab-crypto" class="lab-pill">等待连接</span></header>
+        <p id="lab-cipher" class="lab-source">数据中心与网关 · 等待协商</p>
+        <div class="lab-kpi">
+          <div>下行加密发送<strong id="lab-sent">—</strong></div>
+          <div>上行解密接收<strong id="lab-received">—</strong></div>
+          <div>指令往返<strong id="lab-time">—</strong></div>
+        </div>
+        <div class="lab-pipeline"><span>数据中心</span><i></i><span id="lab-gateway">具身防火墙</span><i></i><span>Go2 仿真</span></div>
+        <table><thead><tr><th>数据类型</th><th>方向</th><th>会话帧数</th><th>最近收发</th><th>本机样本</th></tr></thead>
+          <tbody id="lab-streams"></tbody>
+        </table>
+        <footer><span id="lab-result" role="status">AES-256-GCM · 本地演示</span><button id="lab-run" class="admin-only secondary" type="button">验证本机样本</button></footer>
+      </article>
+    </section>
+    <section class="card" tabindex="-1" id="behavior" aria-labelledby="behavior-title">
+      <div class="section-heading">
+        <h2 class="domain-title" id="behavior-title"><span>智能体与本体行为安全</span>指令授权与执行审计</h2>
+        <span id="behavior-feedback" class="feedback" role="status"></span>
+      </div>
     <div class="component-grid">
-      <div class="component-column"><h2>数据中心</h2>
-        <section class="card device-unavailable" hidden><h3>等待设备接入</h3><p>当前设备尚未接入业务中心，暂无对应的策略和认证信息。</p></section>
+      <div class="component-column">
+        <div class="component-title"><img src="/static/hardware/agentic-rack.svg" alt=""><h3>数据中心</h3><span>配置指令权限</span></div>
+        <section class="card device-unavailable" hidden><h3>设备未连接</h3><p>暂无策略和认证信息。</p></section>
 <section class="card" id="policy-overview">
-      <div class="section-heading"><h2>当前网关策略</h2><span class="metric" id="policy-source">等待网关回执</span></div>
+      <div class="section-heading"><h2>当前生效策略</h2><span class="metric" id="policy-source">等待网关回执</span></div>
       <div class="policy-grid">
-        <div><small>指令黑名单</small><strong id="policy-blacklist">—</strong></div>
-        <div><small>指令白名单</small><strong id="policy-commands">—</strong></div>
+        <div><small>禁止的指令</small><strong id="policy-blacklist">—</strong></div>
+        <div><small>允许的指令</small><strong id="policy-commands">—</strong></div>
         <div><small>平移上限</small><strong id="policy-speed">—</strong></div>
         <div><small>转向上限</small><strong id="policy-yaw">—</strong></div>
         <div><small>时长上限</small><strong id="policy-duration">—</strong></div>
@@ -57,11 +148,10 @@
 
     </section>
 <section class="card" id="policy">
-        <h2>访问策略</h2>
-        <p id="policy-readonly" class="empty" hidden>当前为操作员，只能查看策略。使用管理员账号登录后，可编辑「指令管控」、保存草稿和下发。</p>
+        <h2>指令权限与运动限制</h2>
+        <p id="policy-readonly" class="empty" hidden>操作员 · 只读</p>
         <form id="policy-form" class="admin-only">
-          <p class="empty">勾选表示允许，下发并经网关确认后生效。未授权指令仍可提交，结果以网关回执为准。</p>
-          <fieldset id="policy-actions"><legend>指令管控</legend></fieldset>
+          <fieldset id="policy-actions"><legend>允许执行的指令</legend></fieldset>
           <div class="inline">
             <div><label for="max-speed">平移上限（m/s）</label><input id="max-speed" type="number" min="0" max=".5" step=".01" value=".3" required></div>
             <div><label for="max-yaw">转向上限（rad/s）</label><input id="max-yaw" type="number" min="0" max="1" step=".01" value=".6" required></div>
@@ -72,13 +162,13 @@
         <div id="policy-list" class="listing" tabindex="0" role="region" aria-label="策略历史版本"></div>
       </section>
 <section class="card" id="certificates">
-        <h2>证书</h2><p id="onboard-auth" hidden></p>
-        <details class="admin-only" open>
-          <summary>证书轮换验收</summary>
+        <h2>身份认证与证书</h2><p id="onboard-auth" hidden></p>
+        <details class="admin-only">
+          <summary>证书轮换说明</summary>
           <ol>
-            <li>提交新公钥证书后，列表显示「待激活」，旧证书仍生效，Go2 保持在线。临时验收会话已预置一张可用于激活的证书。</li>
-            <li>点「激活证书」，确认新证书显示「生效」，旧证书显示「已替换」。观察仍用旧证书的 Go2 断开。</li>
-            <li>点击「切换仿真证书并重连」。撤销旧证书导致设备禁用时，此操作也会重新启用设备。等待机器人侧双向认证恢复和查询回执。</li>
+            <li>提交新证书后，原证书继续生效。</li>
+            <li>激活新证书后，使用原证书的连接将断开。</li>
+            <li>切换仿真证书并重连后，设备将重新认证。因证书撤销而禁用的设备也会重新启用。</li>
           </ol>
         </details>
         <p id="certificate-recovery" class="empty" role="status" hidden></p>
@@ -94,28 +184,26 @@
         </form>
       </section>
       </div>
-      <div class="component-column"><h2>安全盒子</h2>
-        <section class="card device-unavailable" hidden><h3>等待设备接入</h3><p>暂无当前设备的网关回执和审计记录。</p></section>
+      <div class="component-column">
+        <div class="component-title"><img src="/static/hardware/security-box.svg" alt=""><h3>安全盒子</h3><span>拦截违规指令</span></div>
+        <section class="card device-unavailable" hidden><h3>设备未连接</h3><p>暂无当前设备的网关回执和审计记录。</p></section>
       <section class="card firewall-card" id="firewall">
-      <div class="section-heading"><h2 id="firewall-title">防火墙策略验证</h2><strong id="firewall-verdict" class="verdict idle">等待验证</strong></div>
-      <p id="firewall-summary" role="status" aria-live="polite">等待真实网关回执</p>
+      <div class="section-heading"><h2 id="firewall-title">具身防火墙策略验证</h2><strong id="firewall-verdict" class="verdict idle">等待验证</strong></div>
+      <p id="firewall-summary" role="status" aria-live="polite">等待网关回执</p>
       <dl class="firewall-evidence"><dt id="firewall-case-label">验证项目</dt><dd id="firewall-case">—</dd><dt>策略版本</dt><dd id="firewall-version">—</dd><dt>请求 ID</dt><dd id="firewall-request">—</dd><dt>审计结果</dt><dd id="firewall-audit">—</dd></dl>
       </section>
-      <section id="ota-validation" class="card admin-only" tabindex="-1" hidden>
-        <div class="section-heading"><h2>OTA 实时防护</h2><span class="empty">防火墙历史实测</span></div>
-        <p class="empty" id="ota-archive-source">读取历史验收记录…</p>
-        <div id="ota-archive-metrics" class="ota-summary"></div>
-        <table aria-label="OTA 板端历史验证结果">
-          <thead><tr><th>请求身份</th><th>网关裁决</th><th>请求编号前缀</th></tr></thead>
-          <tbody id="ota-archive-rows"></tbody>
-        </table>
-      </section>
 <section class="card" id="events">
-        <div class="section-heading"><h2>安全事件与指令</h2><button id="refresh" class="secondary">刷新</button></div>
+        <div class="section-heading"><h2>安全事件与指令记录</h2><button id="refresh" class="secondary">刷新</button></div>
         <p id="gateway-health" class="empty"></p><div class="table-wrap"><table><thead><tr><th>时间（UTC+8）</th><th>事件</th><th>结果或请求 ID</th></tr></thead><tbody id="event-list"></tbody></table></div>
+        <div class="audit-empty">
+          <svg width="38" height="42" viewBox="0 0 38 42" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M19 2 35 8V19Q35 32 19 40 3 32 3 19V8Z"/><path d="M12 15H26M12 21H26M12 27H20"/>
+          </svg>
+          <span>暂无符合条件的事件</span>
+        </div>
       </section>
 <section class="card firewall-card" id="security-acceptance">
-      <h2>安全验收</h2>
+      <h2>安全验证</h2>
       <details open>
         <summary>OTA 安全演练</summary>
         <p>校验模拟更新包。演练不安装固件。</p>
@@ -129,17 +217,18 @@
         <p id="ota-result" role="status" aria-live="polite">等待校验</p>
       </details>
       <details open><summary>默认拒绝与指令白名单</summary>
-        <p>用管理员账号在<a href="#policy">访问策略</a>取消勾选「查询」，保存草稿并下发。回到此处验证查询被拒绝，再回滚到允许「查询」的历史版本（初始演示为 v1）。回滚会生成新的生效版本，回设备栏查询状态以确认恢复。</p>
+        <p>在<a href="#policy">访问策略</a>中管理查询权限，查看策略执行结果。</p>
         <button data-firewall-test="default" type="button" class="secondary">验证未授权查询</button>
         <span id="default-check" role="status"></span>
       </details>
       <details open><summary>双向身份认证</summary>
         <p id="mtls-evidence" role="status"></p>
-        <p id="simulation-auth-help">管理员可在<a href="#certificates">证书</a>中检查证书状态。临时验收环境可通过禁用设备观察机器人链路断开，再启用并确认重新认证。</p>
+        <p id="simulation-auth-help"><a href="#certificates">查看设备证书</a></p>
       </details>
     </section>
       </div>
-      <div class="component-column"><h2>本体设备</h2>
+      <div class="component-column">
+        <div class="component-title"><img src="/static/hardware/go2.svg" alt=""><h3>本体设备</h3><span>监测状态与执行动作</span></div>
 <section class="card" id="devices">
         <div class="section-heading"><h2 id="current-device-title">当前设备：—</h2><button id="rviz-share" type="button" class="secondary">嵌入 RViz</button></div>
         <div class="rviz-display" id="rviz-display">
@@ -149,11 +238,11 @@
         </div>
         <div class="rviz-display" id="go2-camera-display" hidden>
           <img id="go2-camera-image" alt="Go2 前视摄像头实时画面" hidden>
-          <p id="go2-camera-status" role="status">真狗摄像头待接入</p>
+          <p id="go2-camera-status" role="status">暂无实时画面</p>
         </div>
         <label for="device">选择设备</label><select id="device"></select>
         <dl id="device-state" class="metrics"></dl>
-        <div class="command-group"><h3>安全与状态</h3><div class="actions"><button data-command="stop" class="danger">停止</button><button data-command="status" class="secondary">查询状态</button><button id="resume-latched" data-command="resume_motion" type="button" class="secondary" hidden>解除保护停止</button></div></div>
+        <div class="command-group"><h3>停止与状态查询</h3><div class="actions"><button data-command="stop" class="danger">停止</button><button data-command="status" class="secondary">查询状态</button><button id="resume-latched" data-command="resume_motion" type="button" class="secondary" hidden>解除保护停止</button></div></div>
         <div class="command-group"><h3>移动控制</h3><div class="actions"><button data-command="move">前进</button><button data-command="move-back">后退</button><button data-command="turn-left">左转</button><button data-command="turn-right">右转</button></div></div>
         <div class="command-group" id="firewall-tests"><h3>超速验证</h3><div class="actions"><button id="firewall-test" data-firewall-test="speed" type="button" class="danger">平移超限 · 0.40 m/s</button><button data-firewall-test="yaw" type="button" class="danger">转向超限 · 0.80 rad/s</button><button data-firewall-test="duration" type="button" class="danger">时长超限 · 1500 ms</button></div></div>
         <div class="command-group"><h3>姿态控制</h3><div class="actions"><button data-command="stand">站立</button><button data-command="crouch">趴下</button></div></div>
@@ -171,67 +260,6 @@
       </section>
       </div>
     </div>
-    <section id="go2-security" class="security-panels" aria-label="真机安全监测" hidden>
-      <article class="card">
-        <header><h2>电子围栏</h2><span class="lab-pill" id="go2-fence-status">等待真机</span></header>
-        <p class="lab-source">Unitree Go2 · Jetson 本体里程计</p>
-        <div class="lab-kpi">
-          <div>距围栏边界<strong id="go2-gap">—</strong></div>
-          <div>本体位置 X / Y<strong id="go2-xy">—</strong></div>
-          <div>网关围栏策略<strong id="go2-fence-version">—</strong></div>
-        </div>
-        <div class="go2-map-status">
-          <svg width="74" height="74" viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path d="M8 24 28 17 52 24 72 17V57L52 64 28 57 8 64Z M28 17V57 M52 24V64"/>
-            <path d="M40 47Q26 30 26 23a14 14 0 1 1 28 0Q54 30 40 47Z" fill="#0b1a2e"/><circle cx="40" cy="23" r="5"/>
-          </svg>
-          <strong id="go2-map-version">等待真机地图</strong>
-          <span id="go2-map-hint">等待定位与围栏策略回执</span>
-        </div>
-        <p class="lab-source">仅使用真机定位和已校准的地图。里程计坐标不直接用于围栏判定。</p>
-      </article>
-      <article class="card">
-        <header><h2>数据加解密</h2><span class="lab-pill" id="go2-crypto-status">等待网关</span></header>
-        <p class="lab-source"><span id="go2-uplink">中心至网关</span> · <span id="go2-local-auth">网关至本体</span></p>
-        <div class="lab-kpi">
-          <div>下行加密发送<strong id="go2-sent">—</strong></div>
-          <div>上行解密接收<strong id="go2-received">—</strong></div>
-          <div>指令往返<strong id="go2-time">—</strong></div>
-        </div>
-        <div class="lab-pipeline"><span>业务中心</span><i></i><span>防火墙</span><i></i><span>Jetson · Go2</span></div>
-        <table><thead><tr><th>数据类型</th><th>方向</th><th>会话帧数</th><th>最近收发</th></tr></thead>
-          <tbody id="go2-streams"></tbody>
-        </table>
-        <p class="lab-source">仅统计中心与网关之间的业务帧。未接入的数据流不计数，摄像头预览单独传输。</p>
-      </article>
-    </section>
-    <section id="security-lab" class="security-panels" hidden aria-label="仿真安全监测">
-      <article class="card">
-        <header><h2>电子围栏</h2><span id="lab-state" class="lab-pill">等待定位</span></header>
-        <p class="lab-source"><span id="lab-frame">仿真仓库 · 等待状态上报</span></p>
-        <div class="lab-kpi">
-          <div>距围栏边界<strong id="lab-gap">—</strong></div>
-          <div>当前位置 X / Y<strong id="lab-xy">—</strong></div>
-          <div>本地监测规则<strong id="lab-policy">—</strong></div>
-        </div>
-        <canvas id="lab-map" width="1200" height="600" aria-label="仓库平面图，显示货架禁区、通道、Go2 位置与移动轨迹"></canvas>
-        <div class="lab-key"><span>实时位置</span><span>行驶轨迹</span><span>货架禁区</span><span id="lab-buffer">缓冲区</span></div>
-      </article>
-      <article class="card">
-        <header><h2>数据加解密</h2><span id="lab-crypto" class="lab-pill">等待连接</span></header>
-        <p id="lab-cipher" class="lab-source">业务中心与网关 · 等待协商</p>
-        <div class="lab-kpi">
-          <div>下行加密发送<strong id="lab-sent">—</strong></div>
-          <div>上行解密接收<strong id="lab-received">—</strong></div>
-          <div>指令往返<strong id="lab-time">—</strong></div>
-        </div>
-        <div class="lab-pipeline"><span>业务中心</span><i></i><span id="lab-gateway">安全网关</span><i></i><span>Go2 仿真</span></div>
-        <table><thead><tr><th>数据类型</th><th>方向</th><th>会话帧数</th><th>最近收发</th><th>本机样本</th></tr></thead>
-          <tbody id="lab-streams"></tbody>
-        </table>
-        <p class="lab-source">会话仅统计中心与网关实际收发的业务帧。本机样本校验单列，不计入会话。</p>
-        <footer><span id="lab-result" role="status">本机 AES-256-GCM 样本未验证</span><button id="lab-run" class="admin-only secondary" type="button">验证本机样本</button></footer>
-      </article>
     </section>
   </div>
 </main>

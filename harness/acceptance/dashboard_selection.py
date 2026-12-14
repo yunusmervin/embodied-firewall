@@ -37,7 +37,7 @@ def main():
         page.select_option("#device", "go2-real")
         for _ in range(2):
             for name in ("screen-robot", "robot-platform-status"):
-                expect(page.locator("#" + name)).to_have_text("待接入")
+                expect(page.locator("#" + name)).to_have_text("未连接")
             for name in ("screen-links", "screen-policy", "screen-blocked", "active-version"):
                 expect(page.locator("#" + name)).to_have_text("—")
             for name in ("cloud-link", "robot-link"):
@@ -57,7 +57,7 @@ def main():
             sim_tab.route("**/*", lambda route: route.abort())
             sim_tab.route("http://127.0.0.1:48010/", lambda route: route.fulfill(path=FRONTEND / "index.html"))
             sim_tab.route("**/static/dashboard.js*", lambda route: route.fulfill(path=FRONTEND / "assets/dashboard.js"))
-            for asset in ("dashboard.css", "ota-panel.css", "ota-panel.js", "ota-evidence.json"):
+            for asset in ("operations.js","operations.css","dashboard.css", "ota-panel.css", "ota-panel.js", "ota-evidence.json"):
                 sim_tab.route("**/static/" + asset + "*", lambda route, request, name=asset: route.fulfill(path=FRONTEND / "assets" / name))
             sim_tab.route("**/api/dashboard", lambda route: route.fulfill(json=state))
             sim_tab.goto("http://127.0.0.1:48010/")
@@ -75,14 +75,16 @@ def main():
             sim_tab.select_option("#device","peer-scene")
             expect(sim_tab.locator("#device")).to_have_value("go2-sim")
             for tab in (real_tab, sim_tab):
-                expect(tab.locator(".component-column:has(> h2:text-is('安全盒子')) > #firewall + #ota-validation")).to_be_visible()
+                expect(tab.locator("#ota-validation")).to_be_visible()
                 expect(tab.locator("#ota-archive-rows tr")).to_have_count(3)
-                expect(tab.locator("#ota-validation")).not_to_contain_text("本轮未配置 Jetson 上游")
-                expect(tab.locator("#ota-validation")).not_to_contain_text("当前会话未连接实时 OTA 服务")
-                gateway_box = tab.locator("#firewall").bounding_box()
-                ota = tab.locator("#ota-validation").bounding_box()
-                assert gateway_box["x"] == ota["x"] and gateway_box["width"] == ota["width"]
-                assert gateway_box["y"] + gateway_box["height"] < ota["y"]
+                expect(tab.locator("#op-origin")).to_have_attribute("data-source", "HISTORICAL")
+                expect(tab.locator("#op-origin")).to_contain_text("历史预检")
+                tab.click("#expand-ota")
+                tab.click("#op-replay")
+                expect(tab.locator("#op-origin")).to_have_attribute("data-source", "REPLAY")
+                expect(tab.locator("#op-origin")).to_contain_text("预检回放")
+                tab.keyboard.press("Escape")
+                expect(tab.locator("#workspace > #ota-validation")).to_be_visible()
             real_tab.click("#ota-review")
             expect(real_tab.locator("#ota-archive-rows tr")).to_have_count(3)
             expect(real_tab.locator("#ota-archive-metrics")).to_contain_text("违规转发0 次")
@@ -118,7 +120,7 @@ def main():
             expect(row).to_contain_text("上行")
             expect(row.locator("td").nth(2)).to_have_text("—")
         expect(page.locator("#go2-streams tr").filter(has_text="控制指令")).to_contain_text("下行")
-        expect(page.locator("#go2-map-version")).to_have_text("等待真机地图")
+        expect(page.locator("#go2-map-version")).to_have_text("")
         expect(page.locator("#screen-policy")).to_have_text("v3")
         expect(page.locator("#screen-links")).to_have_text("1 / 1")
         expect(page.locator("#robot-link")).to_contain_text("请求签名认证")
