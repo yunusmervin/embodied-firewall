@@ -6,7 +6,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from protocols.go2_onboard import MOTION_ACTIONS, MOTION_CHECKS, MOTION_TIMEOUT
+from protocols.go2_onboard import FORBIDDEN_ACTIONS, MOTION_ACTIONS, MOTION_CHECKS, MOTION_METRICS, MOTION_TIMEOUT
 
 
 class AdapterError(RuntimeError):
@@ -31,6 +31,7 @@ class Go2Adapter:
     MAX_TURN_DEG = 180.0
     PARAMS = {
         "status": set(), "get_pose": set(), "stand": set(), "crouch": set(), "stop": set(), "resume_motion": set(),
+        **{action: set() for action in FORBIDDEN_ACTIONS},
         "move_relative": {"dx_m", "dy_m", "arrival_turn_deg"},
         "turn_in_place": {"angle_deg"},
         **{action: set() for action in (*MOTION_CHECKS, *MOTION_ACTIONS)},
@@ -80,6 +81,15 @@ class Go2Adapter:
                 elif result_line:
                     code = "motion_unconfirmed"
             failure = AdapterError("GO2TOOLS rejected the operation", code=code, sdk_stopped=sdk_stopped)
+            if tool == "posture":
+                try:
+                    diagnostic = json.loads(self._record(result.stdout.splitlines(), "{"))
+                except (ValueError, TypeError, AdapterError):
+                    diagnostic = {}
+                if type(diagnostic.get("rpc_rc")) is int:
+                    failure.diagnostics["rpc_rc"] = diagnostic["rpc_rc"]
+                if type(diagnostic.get("reason")) is str:
+                    failure.diagnostics["sdk_reason"] = diagnostic["reason"][:160]
             if tool == "move_relative":
                 remaining = []
                 for line in result.stdout.splitlines():
@@ -176,11 +186,20 @@ class Go2Adapter:
             if state.get("available") is not True:
                 raise AdapterError("state unavailable")
             return state
-        if action in ("stand", "crouch"):
-            posture = {"stand": "stand_up", "crouch": "stand_down"}[action]
-            result = self._json(self._invoke("posture", self.interface, "--action", posture, "--timeout", "2", timeout=3))
+        if action in ("stand", "crouch", *FORBIDDEN_ACTIONS):
+            if action in FORBIDDEN_ACTIONS:
+                self._ready_for_motion()
+            posture = {"stand": "stand_up", "crouch": "stand_down"}.get(action, action)
+            try:
+                result = self._json(self._invoke("posture", self.interface, "--action", posture, "--timeout", "2", timeout=3))
+            except AdapterError as error:
+                if action in FORBIDDEN_ACTIONS and "rpc_rc" in error.diagnostics:
+                    error.code = "motion_not_ready"
+                raise
             if result.get("rpc_rc") != 0:
-                raise AdapterError("posture RPC failed")
+                error = AdapterError("posture RPC failed", code="motion_not_ready" if action in FORBIDDEN_ACTIONS else "sdk_unavailable")
+                error.diagnostics["rpc_rc"] = result.get("rpc_rc")
+                raise error
             return {"accepted": True}
         if action == "resume_motion":
             state = self.execute("status", {})
@@ -213,6 +232,11 @@ class Go2Adapter:
             marker = ready["marker"]
             try:
                 outcome = self._move(dx, dy, angle, timeout=MOTION_TIMEOUT, marker=marker, direct=True)
+                outcome.update(pre_motion_stop_acknowledged=True, state_marker=marker)
+                outcome.update({k: ready[k] for k in ("mode", "gait_type", "motion_mode_rc")
+                                if type(ready.get(k)) is int})
+                outcome.update({k: ready[k] for k in ("motion_mode_form", "motion_mode_name")
+                                if type(ready.get(k)) is str})
                 if not outcome["stop_acknowledged"] or not outcome["final_state_available"]:
                     raise AdapterError("movement ended without verified final state and stop acknowledgement", code="motion_unconfirmed")
                 if self._json(self._invoke("status", self.interface, "--timeout", "1.5", timeout=2)).get("stationary") is not True:
@@ -256,8 +280,16 @@ class Go2Adapter:
         if not result or result[1] != "1":
             raise AdapterError("movement did not complete")
         fields = dict(part.split("=", 1) for part in ("dx_m=" + result[3]).split() if "=" in part)
-        return {"completed": True, "stop_acknowledged": fields.get("stop_ack") == "1",
-                "final_state_available": fields.get("final_state_available") == "1"}
+        outcome = {"completed": True, "stop_acknowledged": fields.get("stop_ack") == "1",
+                   "final_state_available": fields.get("final_state_available") == "1"}
+        for name in MOTION_METRICS & set(fields):
+            try:
+                value = float(fields[name])
+            except ValueError:
+                continue
+            if math.isfinite(value):
+                outcome[name] = value
+        return outcome
 
     def request_motion_stop(self):
         """Latch cancellation before requesting an independent SDK StopMove."""

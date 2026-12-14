@@ -47,11 +47,33 @@ flowchart TD
   ROB_006["ROB-006 · 真狗只读联调"]
   ROB_007["ROB-007 · 真机安全控制验收"]
   ROB_008["ROB-008 · 真狗迁移交付与 G6 验收"]
-  ROB_009["ROB-009 · 动作签名与园区业务权限隔离"]
-  DSH_001["DSH-001 · DSH 任务授权与小脑动作校验"]
-  DSH_002["DSH-002 · Jetson 小脑与本体执行权限隔离"]
-  DSH_003["DSH-003 · 真实 LLM 接入与任务审计展示"]
-  DSH_004["DSH-004 · 小脑接入交付与 G7 验收"]
+  DEMO_WP01["DEMO-WP01 · 网络及接口盘点"]
+  DEMO_WP02["DEMO-WP02 · OTA Guard"]
+  DEMO_WP03["DEMO-WP03 · OTA 策略管理"]
+  DEMO_WP04["DEMO-WP04 · 本体安全监测"]
+  DEMO_WP05["DEMO-WP05 · 授权测试报告适配"]
+  DEMO_WP06["DEMO-WP06 · 统一安全事件中心"]
+  DEMO_WP07["DEMO-WP07 · 攻防大屏及 OTA 管理"]
+  DEMO_WP08["DEMO-WP08 · 真狗联调与验收"]
+  ENC_001["ENC-001 · 多模态流与协议"]
+  ENC_002["ENC-002 · AES-256-GCM 引擎"]
+  ENC_003["ENC-003 · 密钥管理轮换及防重放"]
+  ENC_004["ENC-004 · 双向加解密代理"]
+  ENC_005["ENC-005 · 服务中心加解密"]
+  ENC_006["ENC-006 · 多模态适配"]
+  ENC_007["ENC-007 · 硬件加速验证"]
+  ENC_008["ENC-008 · 数据安全大屏及验收"]
+  GEO_001["GEO-001 · 本体接口适配"]
+  GEO_002["GEO-002 · 地图导入管理"]
+  GEO_003["GEO-003 · 实时坐标上报"]
+  GEO_004["GEO-004 · 地图坐标转换"]
+  GEO_005["GEO-005 · 围栏绘制编辑"]
+  GEO_006["GEO-006 · 围栏 JSON 签名"]
+  GEO_007["GEO-007 · 策略下发生效"]
+  GEO_008["GEO-008 · 独立围栏判定"]
+  GEO_009["GEO-009 · 告警与安全撤离"]
+  GEO_010["GEO-010 · 围栏实时展示与审计"]
+  GEO_011["GEO-011 · 真狗围栏验收"]
   PRJ_001 --> PRJ_002
   PRJ_002 --> PRJ_003
   PRJ_003 --> PRJ_004
@@ -120,9 +142,39 @@ flowchart TD
   ROB_004 --> ROB_007
   ROB_006 --> ROB_007
   ROB_007 --> ROB_008
-  ROB_003 --> ROB_009
-  ROB_006 --> ROB_009
-  ROB_008 --> DSH_001
-  DSH_001 --> DSH_002
-  DSH_002 --> DSH_003
-  DSH_003 --> DSH_004
+  ROB_008 --> DEMO_WP01
+  DEMO_WP01 --> DEMO_WP02
+  DEMO_WP01 --> DEMO_WP03
+  DEMO_WP01 --> DEMO_WP04
+  DEMO_WP01 --> DEMO_WP05
+  DEMO_WP01 --> DEMO_WP06
+  DEMO_WP01 --> DEMO_WP07
+  DEMO_WP01 --> DEMO_WP08
+  DEMO_WP02 --> DEMO_WP08
+  DEMO_WP03 --> DEMO_WP08
+  DEMO_WP04 --> DEMO_WP08
+  DEMO_WP05 --> DEMO_WP08
+  DEMO_WP06 --> DEMO_WP08
+  DEMO_WP07 --> DEMO_WP08
+  ENC_001 --> ENC_002
+  ENC_002 --> ENC_003
+  ENC_003 --> ENC_004
+  ENC_003 --> ENC_005
+  ENC_004 --> ENC_006
+  ENC_005 --> ENC_006
+  ENC_002 --> ENC_007
+  ENC_006 --> ENC_008
+  GEO_002 --> GEO_004
+  GEO_004 --> GEO_005
+  GEO_005 --> GEO_006
+  GEO_006 --> GEO_007
+  GEO_003 --> GEO_008
+  GEO_007 --> GEO_008
+  GEO_008 --> GEO_009
+  GEO_008 --> GEO_010
+  GEO_009 --> GEO_010
+  GEO_001 --> GEO_011
+  GEO_010 --> GEO_011
+  DEMO_WP08 --> Approval["人工确认开发·真狗联调可后置"]
+  Approval --> ENC_001
+  Approval --> GEO_001

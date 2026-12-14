@@ -2,7 +2,72 @@ import subprocess
 
 import pytest
 
-from protocols.go2_onboard import fixed_params, NodeKeys, OnboardError, authorize, sign, receipt_data, RECEIPT_DOMAIN
+from protocols.go2_onboard import fixed_params, NodeKeys, OnboardError, authorize, sign, receipt_data, RECEIPT_DOMAIN, valid_motion_receipt
+
+
+def test_forbidden_actions_require_explicit_demo_policy(tmp_path):
+    import json
+
+    from gateway.policy.rules import Policies
+    from protocols.efw import Frame, valid_command
+    from protocols.go2_onboard import FORBIDDEN_ACTIONS
+
+    path = tmp_path / "policy.json"
+    path.write_text(json.dumps({"version": 1, "rules": [{
+        "role": "cloud", "subject": "cloud", "target": "go2-real", "commands": ["status"],
+        "max_speed": .3, "max_yaw": .6, "max_duration_ms": 1200,
+    }]}))
+    policies = Policies(path)
+    for action in sorted(FORBIDDEN_ACTIONS):
+        assert valid_command({"action": action})
+        candidate = json.dumps({"version": 1, "rules": [{
+            "role": "cloud", "subject": "cloud", "target": "go2-real", "commands": [action],
+            "max_speed": .3, "max_yaw": .6, "max_duration_ms": 1200,
+        }]}).encode()
+        _, rules = Policies.parse(candidate)
+        assert rules[("cloud", "cloud", "go2-real")]["commands"] == [action]
+        frame = Frame("command", "go2-real", {"action": action}, "a" * 32, 1000)
+        assert policies.authorize("cloud", "cloud", frame) == (False, 1)
+
+    path.write_text(json.dumps({"version": 2, "rules": [{
+        "role": "cloud", "subject": "cloud", "target": "go2-real", "commands": sorted(FORBIDDEN_ACTIONS),
+        "max_speed": .3, "max_yaw": .6, "max_duration_ms": 1200,
+    }]}))
+    for action in sorted(FORBIDDEN_ACTIONS):
+        frame = Frame("command", "go2-real", {"action": action}, "b" * 32, 1000)
+        assert policies.authorize("cloud", "cloud", frame) == (True, 2)
+
+
+
+def test_offline_cloud_forwards_forbidden_test_to_connected_gateway():
+    import asyncio
+
+    from cloud.backend.hil import Center
+    from protocols.efw import Frame
+
+    class Link:
+        def __init__(self):
+            self.sent = []
+
+        async def write(self, frame):
+            self.sent.append(frame)
+
+    async def exercise():
+        center = Center("127.0.0.1", robot_id="go2-real")
+        center.link = Link()
+        request = Frame("command", "go2-real", {"action": "status"}, "1" * 32, 1000)
+        assert (await center.exchange(request)).payload["error"] == "offline"
+        assert center.link.sent == []
+
+        request = Frame("command", "go2-real", {"action": "front_pounce"}, "2" * 32, 1000)
+        pending = asyncio.create_task(center.exchange(request))
+        await asyncio.sleep(0)
+        _, response = center.pending[request.request_id]
+        response.set_result(Frame("result", "go2-real", {"ok": False, "error": "denied"}, request.request_id))
+        assert (await pending).payload["error"] == "denied"
+        assert center.link.sent == [request]
+
+    asyncio.run(exercise())
 
 
 @pytest.fixture
@@ -95,6 +160,7 @@ def test_read_only_transport_roundtrip(tmp_path, nodes):
 
 @pytest.mark.parametrize("forbidden", [
     {"action": "stand"}, {"action": "crouch"}, {"action": "stop"},
+    {"action": "front_pounce"}, {"action": "content"},
     {"action": "move", "x": .2, "y": 0, "yaw": 0, "duration_ms": 100},
 ])
 def test_gateway_maps_real_pose_and_denies_motion(monkeypatch, forbidden):
@@ -130,6 +196,42 @@ def test_gateway_maps_real_pose_and_denies_motion(monkeypatch, forbidden):
         await gateway.forward(cloud, Frame("command", "go2-real", forbidden, "e"*32, deadline))
         assert cloud.result == {"ok": False, "error": "denied"}
         assert len(pose_calls) == 1
+
+    asyncio.run(exercise())
+
+
+def test_gateway_accepts_motion_measurements_and_releases_monitor(monkeypatch):
+    import asyncio
+    import time
+
+    from gateway.transport.service import Gateway, GatewayConfig
+    from protocols.efw import Frame
+
+    gateway = Gateway(GatewayConfig("127.0.0.1", "go2-real"), onboard=("test",),
+                      onboard_posture=True, onboard_motion=True)
+    gateway.onboard_online = True
+    monkeypatch.setattr(gateway, "validate_request", lambda frame, *identity: None)
+    receipt = {
+        "completed": True, "stop_acknowledged": True, "final_state_available": True,
+        "stationary": True, "pre_motion_stop_acknowledged": True, "state_marker": 100,
+        "dx_m": .5, "dy_m": 0.0, "position_error_m": .01,
+    }
+
+    async def query(*args):
+        return receipt
+
+    class Cloud:
+        async def write(self, frame):
+            frame.validate()
+            self.result = frame.payload
+
+    async def exercise():
+        monkeypatch.setattr("robot.go2_transport.query", query)
+        cloud = Cloud()
+        deadline = int(time.time() * 1000) + 3000
+        await gateway.forward(cloud, Frame("command", "go2-real", {"action": "move_forward"}, "f" * 32, deadline))
+        assert cloud.result == {"ok": True, **receipt}
+        assert gateway.onboard_motion_active is False
 
     asyncio.run(exercise())
 
@@ -238,6 +340,42 @@ def test_monitor_recovers_after_unexpected_error(monkeypatch):
     asyncio.run(exercise())
 
 
+def test_monitor_pauses_while_motion_is_active():
+    import asyncio
+
+    from gateway.transport.service import Gateway, GatewayConfig
+
+    async def exercise():
+        gateway = Gateway(GatewayConfig("127.0.0.1", "go2-real"), onboard=("fixture",))
+        gateway.onboard_motion_active = True
+        sampled = asyncio.Event()
+        calls = 0
+
+        async def sample(*args):
+            nonlocal calls
+            calls += 1
+            sampled.set()
+            return {"source": "go2-odometry"}
+
+        async def announce():
+            pass
+
+        gateway.read_onboard_pose = sample
+        gateway.announce = announce
+        task = asyncio.create_task(gateway.monitor_onboard())
+        try:
+            await asyncio.sleep(.15)
+            assert calls == 0
+            gateway.onboard_motion_active = False
+            await asyncio.wait_for(sampled.wait(), 1)
+            assert calls == 1
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    asyncio.run(exercise())
+
+
 def test_supervised_posture_accepts_fixed_mapping_and_rejects_travel(tmp_path, nodes):
     import asyncio
     import time
@@ -255,15 +393,19 @@ def test_supervised_posture_accepts_fixed_mapping_and_rejects_travel(tmp_path, n
     async def exercise():
         key, executor = nodes
         boundary = ExecutionBoundary(Adapter(), executor, "go2-real", RequestLedger(tmp_path / "posture.db"))
-        server = await listen("127.0.0.1", 0, "127.0.0.1", boundary, posture=True)
+        server = await listen("127.0.0.1", 0, "127.0.0.1", boundary, posture=True, motion=True)
         async with server:
             port = server.sockets[0].getsockname()[1]
             request = dict(request_id="d" * 32, target="go2-real", subject="cloud",
                            action="stand", params={}, expires_ms=int(time.time() * 1000) + 3000)
             assert await query("127.0.0.1", port, "127.0.0.1", key, request) == {"accepted": True}
+            heart = dict(request, request_id="3" * 32, action="heart")
+            assert await query("127.0.0.1", port, "127.0.0.1", key, heart) == {"accepted": True}
+            hello = dict(request, request_id="4" * 32, action="hello")
+            assert await query("127.0.0.1", port, "127.0.0.1", key, hello) == {"accepted": True}
             with pytest.raises(OnboardError):
                 await query("127.0.0.1", port, "127.0.0.1", key, dict(request, action="move_relative"))
-        assert calls == [("stand", {})]
+        assert calls == [("stand", {}), ("heart", {}), ("hello", {})]
 
     asyncio.run(exercise())
 
@@ -364,6 +506,43 @@ def test_read_only_sdk_call_waits_for_active_motion(tmp_path, nodes):
     asyncio.run(exercise())
 
 
+def test_motion_success_log_retains_measurements(tmp_path, nodes, capsys):
+    import asyncio
+    import json
+    import time
+
+    from robot.go2_execution import ExecutionBoundary, RequestLedger
+    from robot.go2_transport import listen, query
+
+    receipt = {
+        "completed": True, "stop_acknowledged": True, "final_state_available": True,
+        "stationary": True, "pre_motion_stop_acknowledged": True, "state_marker": 100,
+        "dx_m": .5, "dy_m": 0.0,
+    }
+
+    class Adapter:
+        def execute(self, action, params):
+            return receipt
+
+    async def exercise():
+        key, executor = nodes
+        boundary = ExecutionBoundary(Adapter(), executor, "go2-real", RequestLedger(tmp_path / "success.db"))
+        server = await listen("127.0.0.1", 0, "127.0.0.1", boundary, motion=True)
+        async with server:
+            port = server.sockets[0].getsockname()[1]
+            request = dict(request_id="7" * 32, target="go2-real", subject="cloud",
+                           action="move_forward", params=fixed_params("move_forward"),
+                           expires_ms=int(time.time() * 1000) + 3500)
+            assert await query("127.0.0.1", port, "127.0.0.1", key, request) == receipt
+
+    asyncio.run(exercise())
+    events = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    result = next(item for item in events if item.get("event") == "verified_command_result")
+    assert result["request_id"] == "7" * 32
+    assert result["pre_motion_stop_acknowledged"] and result["state_marker"] == 100
+    assert result["dx_m"] == .5 and result["stationary"]
+
+
 def test_receipt_binds_request_and_jetson_identity(nodes):
     board, executor = nodes
     request = {"request_id": "a" * 32, "action": "stand"}
@@ -411,3 +590,30 @@ def test_live_clock_calibration_uses_rtt_midpoint(monkeypatch):
     monkeypatch.setattr(go2_live.time, "time_ns", lambda: next(samples))
     monkeypatch.setattr(go2_live.subprocess, "check_output", lambda *args, **kwargs: "9000\n")
     assert go2_live.remote_clock_offset_ms(["ssh", "target"]) == (7950, 100)
+
+
+def test_session_clock_reloads_updated_offset(tmp_path, monkeypatch):
+    from robot.go2_service import SessionClock
+
+    path = tmp_path / "clock-offset"
+    path.write_text("8000\n")
+    monkeypatch.setattr("robot.go2_service.time.time", lambda: 100.0)
+    clock = SessionClock(path, 0)
+    assert clock() == 92.0
+    path.write_text("9000\n")
+    assert clock() == 91.0
+    path.write_text("invalid\n")
+    assert clock() == 100.0
+
+
+def test_motion_receipt_rejects_invalid_measurements():
+    receipt = {
+        "completed": True, "stop_acknowledged": True, "final_state_available": True,
+        "stationary": True, "pre_motion_stop_acknowledged": True, "state_marker": 100,
+        "dx_m": .5, "dy_m": 0.0,
+    }
+    assert valid_motion_receipt(receipt)
+    for name, value in [("dx_m", float("nan")), ("dx_m", 100001), ("state_marker", True), ("unexpected", 1), ("completed", False)]:
+        candidate = dict(receipt)
+        candidate[name] = value
+        assert not valid_motion_receipt(candidate)

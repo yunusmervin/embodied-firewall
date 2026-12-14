@@ -14,4 +14,6 @@
 
 计划采用 Python asyncio、FastAPI、SQLite、轻量 Web 界面和 OpenSSL TLS 1.3。仿真版本以当前宿主系统兼容性及模型测试为准。nftables 和 VPN 由隔离任务评估。网关硬件密码能力依实测结果确认。
 
-真机部署采用 RK3588 机载网关与 Jetson 本体执行服务。P6 验收端云直控，P7 接入 DSH 和 Jetson 小脑，复用 RK3588 动作校验和 Jetson 执行入口。详见 [Go2 部署与信任边界](docs/architecture/go2-onboard.md)。
+真机部署采用 RK3588 机载网关与 Jetson 本体执行服务。P6 已验收端云直控。防火墙最终将内置于机器狗芯片中。现阶段继续使用 RK3588 机载网关验证身份认证、策略执行和审计功能。芯片集成尚未实施。详见 [Go2 部署与信任边界](docs/architecture/go2-onboard.md)。
+
+当前增量演示采用 [DEMO_PROXY](docs/architecture/demo-proxy.md) 同网应用代理。Jetson 保留 WiFi，直连访问不经过 OTA Guard。原机内控制拓扑为 G6 历史部署，当前可用性以现场证据为准。

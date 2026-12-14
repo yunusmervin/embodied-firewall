@@ -213,7 +213,10 @@ async def body(request, expected):
     return value
 
 
-def attach(app, center, management, authenticate, *, demo_rotation=None, rviz_frame=None, go2_camera_frame=None, go2_posture=False, go2_motion=False):
+def attach(app, center, management, authenticate, *, demo_rotation=None, rviz_frame=None, go2_camera_frame=None, go2_posture=False, go2_motion=False, security_lab=False):
+    if security_lab and center.robot_id != "go2-real":
+        from cloud.backend.security_lab import attach_lab
+        attach_lab(app, management, authenticate, center=center)
     async def action(payload):
         response = await center.manage(payload)
         if not response.payload["ok"]:
@@ -307,7 +310,7 @@ def attach(app, center, management, authenticate, *, demo_rotation=None, rviz_fr
         diagnostic = center.onboard_status if onboard and center.link else None
         if onboard and center.link and diagnostic is None:
             diagnostic = "online" if center.online else "jetson_unreachable"
-        return {"admin": admin, "mode": "onboard" if onboard else "simulation",
+        return {"admin": admin, "security_lab": security_lab and not onboard, "mode": "onboard" if onboard else "simulation",
                 "onboard_link": "authenticated" if diagnostic in ("online", "sdk_unavailable", "controller_unavailable") else None,
                 "onboard_diagnostic": diagnostic, "go2_posture": bool(onboard and admin and go2_posture),
                 "go2_motion": bool(onboard and admin and go2_motion),
@@ -315,6 +318,8 @@ def attach(app, center, management, authenticate, *, demo_rotation=None, rviz_fr
                 "rviz_stream": rviz_frame is not None, "go2_camera": go2_camera_frame is not None, "demo_certificate": demo_rotation[1] if demo_rotation and admin else None, "devices": management.inventory(center), "certificates": management.certificates(),
                 "policy_history": management.policy_history(), "events": management.audit(),
                 "gateway": {"id": center.gateway_id, "online": center.link is not None,
+                            "local": center.gateway_ip in ("127.0.0.1", "::1"),
+                            "session": center.metrics.snapshot(center.link),
                             "tls": center.gateway_tls(), "robot_tls": center.robot_tls,
                             "confirmed": center.management_view}}
 

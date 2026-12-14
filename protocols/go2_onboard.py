@@ -1,6 +1,7 @@
 """Authenticated request envelope for the RK3588-to-Jetson link."""
 
 import hashlib
+import math
 import base64
 import subprocess
 import tempfile
@@ -33,6 +34,18 @@ MOTION_FAILURES = frozenset((
     "stop_latched", "motion_not_ready", "motion_timeout", "motion_stalled",
     "motion_unconfirmed", "rotation_stalled", "translation_stalled",
 ))
+FORBIDDEN_ACTIONS = frozenset((
+    "stretch", "hello", "heart", "content", "front_jump", "sit", "front_pounce",
+))
+MOTION_REQUIRED = frozenset((
+    "completed", "stop_acknowledged", "final_state_available", "stationary", "pre_motion_stop_acknowledged",
+))
+MOTION_METRICS = frozenset((
+    "dx_m", "dy_m", "total_angle_deg", "actual_arrival_turn_deg",
+    "arrival_heading_change_deg", "position_error_m", "angle_error_deg",
+))
+MOTION_INTEGER_DIAGNOSTICS = frozenset(("mode", "gait_type", "motion_mode_rc"))
+MOTION_TEXT_DIAGNOSTICS = frozenset(("motion_mode_form", "motion_mode_name"))
 
 
 class OnboardError(ValueError):
@@ -44,6 +57,30 @@ def fixed_params(action):
         dx, dy, turn = MOTION_ACTIONS[action]
         return {"dx_m": dx, "dy_m": dy, "arrival_turn_deg": turn}
     return {}
+
+
+def valid_motion_receipt(receipt):
+    if not isinstance(receipt, dict):
+        return False
+    required = MOTION_REQUIRED | {"state_marker"}
+    allowed = required | MOTION_METRICS | MOTION_INTEGER_DIAGNOSTICS | MOTION_TEXT_DIAGNOSTICS
+    if not required <= set(receipt) or not set(receipt) <= allowed:
+        return False
+    if any(receipt[name] is not True for name in MOTION_REQUIRED):
+        return False
+    if type(receipt["state_marker"]) is not int or not 0 <= receipt["state_marker"] <= 0xffffffff:
+        return False
+    for name in MOTION_METRICS & set(receipt):
+        if (type(receipt[name]) not in (int, float) or not math.isfinite(receipt[name])
+                or abs(receipt[name]) > 100000):
+            return False
+    for name in MOTION_INTEGER_DIAGNOSTICS & set(receipt):
+        if type(receipt[name]) is not int or abs(receipt[name]) > 0xffffffff:
+            return False
+    for name in MOTION_TEXT_DIAGNOSTICS & set(receipt):
+        if not isinstance(receipt[name], str) or len(receipt[name]) > 160:
+            return False
+    return True
 
 
 def _identifier(value):

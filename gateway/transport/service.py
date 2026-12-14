@@ -16,7 +16,7 @@ from uuid import uuid4
 from gateway.audit.events import event
 from gateway.crypto.transport import Transport, identify, watch_session
 from gateway.policy.rules import Policies
-from protocols.go2_onboard import fixed_params, MOTION_ACTIONS, MOTION_CHECKS, MOTION_FAILURES, MOTION_TIMEOUT
+from protocols.go2_onboard import fixed_params, FORBIDDEN_ACTIONS, MOTION_ACTIONS, MOTION_CHECKS, MOTION_FAILURES, MOTION_TIMEOUT, valid_motion_receipt
 from protocols.efw import (
     COMMAND_TIMEOUT, MAX_FRAME, Frame, Link, ProtocolError, error_result,
     heartbeats, supervise, valid_id, valid_state,
@@ -43,6 +43,8 @@ class Gateway:
         self.onboard_motion = onboard_motion
         self.onboard_online = False
         self.onboard_status = "jetson_unreachable"
+        self.onboard_motion_active = False
+        self.onboard_gate = asyncio.Lock()
         self.onboard_snapshot = None
         self.onboard_sampled_at = 0.0
         self.cloud = None
@@ -151,21 +153,27 @@ class Gateway:
         from robot.go2_transport import RemoteUnavailable
 
         while True:
-            status = "online"
-            try:
-                state = await asyncio.wait_for(self.read_onboard_pose(
-                    uuid4().hex, self.config.gateway_id, time.time_ns() // 1_000_000 + 3500,
-                ), COMMAND_TIMEOUT)
-            except RemoteUnavailable as error:
-                state = None
-                status = error.code
-            except (ValueError, KeyError, OSError, asyncio.TimeoutError):
-                state = None
-                status = "jetson_unreachable"
-            except Exception as error:
-                state = None
-                status = "jetson_unreachable"
-                event("onboard_monitor_error", reason=type(error).__name__)
+            async with self.onboard_gate:
+                sampled = not self.onboard_motion_active
+                status = "online"
+                if sampled:
+                    try:
+                        state = await asyncio.wait_for(self.read_onboard_pose(
+                            uuid4().hex, self.config.gateway_id, time.time_ns() // 1_000_000 + 3500,
+                        ), COMMAND_TIMEOUT)
+                    except RemoteUnavailable as error:
+                        state = None
+                        status = error.code
+                    except (ValueError, KeyError, OSError, asyncio.TimeoutError):
+                        state = None
+                        status = "jetson_unreachable"
+                    except Exception as error:
+                        state = None
+                        status = "jetson_unreachable"
+                        event("onboard_monitor_error", reason=type(error).__name__)
+            if not sampled:
+                await asyncio.sleep(.1)
+                continue
             if state is not None:
                 self.onboard_snapshot = state
                 self.onboard_sampled_at = time.monotonic()
@@ -186,7 +194,7 @@ class Gateway:
         subject = self.config.cloud_id if subject is None else subject
         error = self.validate_request(frame, role, subject)
         action = frame.payload["action"]
-        motion_action = self.onboard_motion and action in ("stop", "resume_motion", *MOTION_ACTIONS)
+        motion_action = self.onboard_motion and action in ("stop", "resume_motion", *FORBIDDEN_ACTIONS, *MOTION_ACTIONS)
         if (not error and action not in ("status", *MOTION_CHECKS) and not motion_action
                 and not (self.onboard_posture and action in ("stand", "crouch"))):
             error = "denied"
@@ -208,17 +216,27 @@ class Gateway:
                                    target=self.config.robot_id, action=action, params=fixed_params(action),
                                    expires_ms=frame.deadline_ms)
                     timeout = MOTION_TIMEOUT + 17 if action in MOTION_ACTIONS else COMMAND_TIMEOUT + (2 if action == "stop" else 0)
-                    receipt = await asyncio.wait_for(query(*self.onboard, request), timeout)
                     if action in MOTION_ACTIONS:
-                        expected = {"completed", "stop_acknowledged", "final_state_available", "stationary"}
-                    elif action == "resume_motion":
-                        expected = {"resumed"}
-                    elif action == "stop":
-                        expected = {"stop_requested", "stop_acknowledged"}
+                        async with self.onboard_gate:
+                            self.onboard_motion_active = True
+                            try:
+                                receipt = await asyncio.wait_for(query(*self.onboard, request), timeout)
+                            finally:
+                                self.onboard_motion_active = False
                     else:
-                        expected = {"verified" if action in MOTION_CHECKS else "accepted"}
-                    if set(receipt) != expected or not all(value is True for value in receipt.values()):
-                        raise ProtocolError("invalid Jetson receipt")
+                        receipt = await asyncio.wait_for(query(*self.onboard, request), timeout)
+                    if action in MOTION_ACTIONS:
+                        if not valid_motion_receipt(receipt):
+                            raise ProtocolError("invalid Jetson receipt")
+                    else:
+                        if action == "resume_motion":
+                            expected = {"resumed"}
+                        elif action == "stop":
+                            expected = {"stop_requested", "stop_acknowledged"}
+                        else:
+                            expected = {"verified" if action in MOTION_CHECKS else "accepted"}
+                        if set(receipt) != expected or not all(value is True for value in receipt.values()):
+                            raise ProtocolError("invalid Jetson receipt")
                     state = None
             except RemoteUnavailable as failure:
                 error = failure.code if failure.code in MOTION_FAILURES else "unavailable"
@@ -230,7 +248,8 @@ class Gateway:
             payload = {"ok": True, "state": state} if state is not None else {"ok": True, **receipt}
             result = Frame("result", self.config.robot_id, payload, frame.request_id)
         await cloud.write(result)
-        event("command_result", request_id=frame.request_id, ok=not error, reason=error)
+        diagnostics = receipt if not error and action in MOTION_ACTIONS else {}
+        event("command_result", request_id=frame.request_id, ok=not error, reason=error, **diagnostics)
 
     async def local_apps(self, uid):
         active = asyncio.Lock()

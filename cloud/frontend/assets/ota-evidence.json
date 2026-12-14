@@ -1,0 +1,30 @@
+{
+  "date": "2026-12-14",
+  "source": "DEMO-WP08 · T05 / T07",
+  "policy": "OTA-001 v1",
+  "decisions": [
+    {
+      "identity": "anonymous",
+      "result": "denied",
+      "reason": "authentication_required",
+      "reference": "b457ddf4b1d6"
+    },
+    {
+      "identity": "unauthorized",
+      "result": "denied",
+      "reason": "identity_not_authorized",
+      "reference": "1835f51db42a"
+    },
+    {
+      "identity": "authorized",
+      "result": "allowed",
+      "reason": "authorized_precheck_only",
+      "reference": "5bfd295727aa"
+    }
+  ],
+  "metrics": {
+    "unauthorized": 2,
+    "blocked": 2,
+    "illegal_forwarded": 0
+  }
+}

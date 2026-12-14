@@ -88,6 +88,49 @@ def remote_clock_offset_ms(ssh, env=None):
     return round(int(output.strip()) - (started + ended) / 2_000_000), round(rtt_ms)
 
 
+def write_clock_offset(ssh, env, path, offset_ms):
+    script = "import pathlib,sys; pathlib.Path(sys.argv[1]).write_text(sys.argv[2])"
+    subprocess.check_call([*ssh, shlex.join(["python3", "-c", script, path, str(offset_ms)])],
+                          env=env, stdout=subprocess.DEVNULL)
+
+
+def maintain_clock_calibration(stack, board_ssh, jetson_ssh, env, path, initial_offset, log):
+    stopped = Event()
+    current = initial_offset
+    last_error = None
+
+    def serve():
+        nonlocal current, last_error
+        while not stopped.is_set():
+            try:
+                board_clock, _ = remote_clock_offset_ms(board_ssh)
+                jetson_clock, _ = remote_clock_offset_ms(jetson_ssh, env)
+                offset = jetson_clock - board_clock
+                if abs(offset) > 300000:
+                    raise RuntimeError("clock offset exceeds 5 minutes")
+                write_clock_offset(jetson_ssh, env, path, offset)
+                if offset != current:
+                    with log.open("a") as output:
+                        output.write(json.dumps({"jetson_minus_gateway_clock_ms": offset}) + "\n")
+                    current = offset
+                last_error = None
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+                if str(error) != last_error:
+                    with log.open("a") as output:
+                        output.write(json.dumps({"clock_calibration_error": str(error)[:160]}) + "\n")
+                    last_error = str(error)
+            stopped.wait(5)
+
+    thread = Thread(target=serve, daemon=True)
+
+    def close():
+        stopped.set()
+        thread.join(timeout=8)
+
+    stack.callback(close)
+    thread.start()
+
+
 def listening(port):
     try:
         with socket.create_connection(("127.0.0.1", port), .2):
@@ -180,7 +223,9 @@ def run(args, work, logdir):
     ask.chmod(0o700)
     password = os.environ.pop("EFW_JETSON_PASSWORD", None)
     if password is None:
-        password = getpass.getpass("Jetson SSH password: ")
+        password = getpass.getpass("Jetson SSH password (Enter to cancel): ")
+        if not password:
+            raise SystemExit("Jetson login cancelled.")
     env = {**os.environ, "SSH_ASKPASS": str(ask), "SSH_ASKPASS_REQUIRE": "force",
            "EFW_JETSON_PASSWORD": password}
     js = ["ssh", "-oConnectTimeout=8", "-oStrictHostKeyChecking=yes", "-oHostKeyAlgorithms=ssh-ed25519",
@@ -210,13 +255,16 @@ def run(args, work, logdir):
             "jetson_minus_gateway_clock_ms": clock_offset,
             "clock_calibration_rtt_ms": {"rk3588": board_rtt, "jetson": jetson_rtt},
         }) + "\n")
+        clock_file = str(Path(jetson_key).with_name("gateway-clock-offset"))
+        write_clock_offset([*js, target], env, clock_file, clock_offset)
         launch(cleanup, logdir / "jetson.log", [*js, target], "robot.go2_service", [
             "--bind", jetson, "--gateway", args.board_ethernet, "--tools", args.tools,
-            "--interface", "eth0", "--key", jetson_key, "--gateway-signers", "./tls/gateway.signers", "--ledger", "./ledger.db",
-            "--gateway-clock-offset-ms", str(clock_offset),
+            "--interface", args.sdk_interface, "--key", jetson_key, "--gateway-signers", "./tls/gateway.signers", "--ledger", "./ledger.db",
+            "--gateway-clock-offset-ms", str(clock_offset), "--gateway-clock-offset-file", clock_file,
             *(["--posture"] if args.posture else []),
             *(["--motion"] if args.motion else []),
         ], JETSON, {"tls/gateway.signers": ("gateway " + board_pub + "\n").encode()}, env)
+        maintain_clock_calibration(cleanup, [*rk, end], [*js, target], env, clock_file, clock_offset, logdir / "clock.log")
         with socket.socket() as candidate:
             candidate.bind(("127.0.0.1", 0))
             camera_port = candidate.getsockname()[1]
@@ -274,6 +322,10 @@ def run(args, work, logdir):
             raise RuntimeError("real Go2 status request failed")
         print("Go2 read-only status confirmed: " + result["request_id"], flush=True)
         peer = cleanup.enter_context(simulation_dashboard(args, logdir)) if args.with_simulation else None
+        (logdir / "session.json").write_text(json.dumps({
+            "pid": os.getpid(), "real_url": url,
+            "simulation_url": peer[0] if peer else None,
+        }) + "\n")
         open_dashboard(url, admin, duration=None, administrator=True, onboard=True, motion=args.motion, simulation=peer)
 
 
@@ -282,6 +334,7 @@ def main():
     parser.add_argument("--board", required=True)
     parser.add_argument("--board-identity", type=Path, required=True)
     parser.add_argument("--board-known-hosts", type=Path, required=True)
+    parser.add_argument("--sdk-interface", default="eth0")
     parser.add_argument("--board-ethernet", default="192.168.123.99")
     parser.add_argument("--jetson", default="192.168.123.18")
     parser.add_argument("--jetson-fingerprint", required=True)

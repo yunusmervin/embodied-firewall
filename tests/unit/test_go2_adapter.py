@@ -22,7 +22,7 @@ def test_turn_uses_fresh_marker_and_fixed_command():
     calls = []
     go2 = adapter(iter([POSE, "RESULT success=1 reason=completed dx_m=0 stop_ack=1"]), calls)
     assert go2.execute("turn_in_place", {"angle_deg": -15}) == {
-        "completed": True, "stop_acknowledged": True, "final_state_available": False,
+        "completed": True, "stop_acknowledged": True, "final_state_available": False, "dx_m": 0.0,
     }
     argv, options = calls[-1]
     assert argv[1:] == ["eth0", "0.0", "0.0", "-15.0", "--state-marker", "100"]
@@ -101,6 +101,24 @@ def test_posture_actions_use_fixed_sdk_action(action, mapping):
     assert calls[0][0][1:] == ["eth0", "--action", mapping, "--timeout", "2"]
 
 
+@pytest.mark.parametrize("action", ["stretch", "hello", "heart", "content", "front_jump", "sit", "front_pounce"])
+def test_demo_actions_require_ready_and_use_fixed_sdk_action(action):
+    calls = []
+    outputs = iter(['{"ok":true,"ready_for_walk":true,"stationary":true,"marker":100,"state_age_ms":2}',
+                    '{"ok":true,"rpc_rc":0}'])
+    assert adapter(outputs, calls).execute(action, {}) == {"accepted": True}
+    assert len(calls) == 2
+    assert calls[1][0][1:] == ["eth0", "--action", action, "--timeout", "2"]
+
+
+def test_heart_demo_rejects_stop_latch_before_sdk_action():
+    calls = []
+    outputs = iter(['{"ok":true,"ready_for_walk":false,"stationary":true,"stop_latched":true,"marker":100,"state_age_ms":2}'])
+    with pytest.raises(AdapterError, match="stop is latched"):
+        adapter(outputs, calls).execute("heart", {})
+    assert len(calls) == 1
+
+
 @pytest.mark.parametrize(("action", "values"), [
     ("verify_forward", ("0.15", "0.0", "0.0")),
     ("verify_turn_left", ("0.0", "0.0", "15.0")),
@@ -112,6 +130,21 @@ def test_motion_verification_always_uses_fixed_parameters_and_dry_run(action, va
     assert adapter(outputs, calls).execute(action, {}) == {"verified": True}
     assert tuple(calls[-1][0][2:5]) == values
     assert "--dry-run" in calls[-1][0]
+
+
+def test_heart_rpc_rejection_is_reported_as_not_ready_with_diagnostic():
+    calls = []
+    outputs = iter(['{"ok":true,"ready_for_walk":true,"stationary":true,"marker":100,"state_age_ms":2}',
+                    '{"ok":false,"rpc_rc":7104,"reason":"action_rejected"}'])
+
+    def run(argv, **kwargs):
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 1 if "--action" in argv else 0, next(outputs), "")
+
+    with pytest.raises(AdapterError) as error:
+        Go2Adapter("/go2tools", "eth0", run=run).execute("heart", {})
+    assert error.value.code == "motion_not_ready"
+    assert error.value.diagnostics == {"rpc_rc": 7104, "sdk_reason": "action_rejected"}
 
 
 def test_supervised_move_requires_stationary_telemetry():
@@ -240,9 +273,13 @@ def test_first_forward_re_readies_after_sdk_stop_and_uses_refreshed_marker():
     outputs = iter(['{"ok":true,"ready_for_walk":true,"stationary":true,"state_age_ms":2,"marker":1002}',
                     '{"ok":true,"rpc_rc":0}',
                     '{"ok":true,"ready_for_walk":true,"stationary":true,"state_age_ms":2,"marker":100}',
-                    "RESULT success=1 reason=completed dx_m=.5 stop_ack=1 final_state_available=1",
+                    "RESULT success=1 reason=completed dx_m=.5 dy_m=0 position_error_m=.01 stop_ack=1 final_state_available=1",
                     '{"ok":true,"stationary":true}'])
-    assert adapter(outputs, calls).execute("move_forward", {})["completed"]
+    result = adapter(outputs, calls).execute("move_forward", {})
+    assert result["completed"] and result["pre_motion_stop_acknowledged"]
+    assert result["state_marker"] == 100
+    assert result["dx_m"] == .5 and result["dy_m"] == 0 and result["position_error_m"] == .01
+    assert result["stationary"]
     assert len(calls) == 5
     assert calls[1][0][-4:-2] == ["--action", "stop_move"]
     assert calls[3][0][0].endswith("/dis_move")

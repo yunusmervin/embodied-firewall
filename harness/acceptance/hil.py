@@ -127,9 +127,10 @@ def api_url(log):
     return match[1] if match else None
 
 
-def gateway_address(board, log):
+def gateway_address(board, log, *, local_gateway=False):
+    arch = r"[\w-]+" if local_gateway else "aarch64"
     output = log.read_text(errors="replace")
-    match = re.search(r"gateway listening on \('" + re.escape(board) + r"', (\d+)\) arch=aarch64", output)
+    match = re.search(r"gateway listening on \('" + re.escape(board) + r"', (\d+)\) arch=" + arch, output)
     return int(match[1]) if match else None
 
 
@@ -244,8 +245,9 @@ def provision(directory):
 
 def run(args, logdir, *, dashboard_viewer=None):
     board = args.rk_host
-    local = wsl_ip(board)
-    print(f"WSL {local}; RK3588 {board}; cloud link TCP/{args.cloud_port}", flush=True)
+    local_gateway = getattr(args, "local_gateway", False)
+    local = board if local_gateway else wsl_ip(board)
+    print("Local simulation (WSL gateway)" if local_gateway else f"WSL {local}; RK3588 {board}; cloud link TCP/{args.cloud_port}", flush=True)
     cloud_log, board_log, robot_log = (logdir / f"{name}.txt" for name in ("cloud", "gateway", "adapter"))
     with ExitStack() as cleanup:
         tls, token = None, None
@@ -287,26 +289,40 @@ def run(args, logdir, *, dashboard_viewer=None):
         cleanup.callback(stop, cloud)
         url = wait_until(lambda: api_url(cloud_log), label="loopback API")
 
-        options = [*board_mode, "--listen-ip", board, "--robot-ip", local,
+        name = "efw-hil-" + uuid.uuid4().hex[:10]
+        network = "bridge"
+        robot_ip = local
+        if local_gateway:
+            # Reserve a bridge address before starting the gateway's peer IP check.
+            holder = name + "-net"
+            subprocess.run(["docker", "run", "--rm", "-d", "--name", holder, "--network", "bridge",
+                            "--entrypoint", "/bin/sleep", "embodied-firewall/simulation:gazebo", "infinity"],
+                           check=True, stdout=subprocess.DEVNULL)
+            cleanup.callback(docker_stop, holder)
+            network = "container:" + holder
+            board, robot_ip = subprocess.check_output([
+                "docker", "inspect", "-f", "{{.NetworkSettings.Networks.bridge.Gateway}} {{.NetworkSettings.Networks.bridge.IPAddress}}",
+                holder], text=True).split()
+        options = [*board_mode, "--listen-ip", board, "--robot-ip", robot_ip,
                    "--cloud-ip", cloud_host, "--cloud-port", str(args.cloud_port)]
         gateway_timeout = 0 if args.keep_open else (1300 if args.open_dashboard else 150)
         command = "PYTHONDONTWRITEBYTECODE=1 " + shlex.join(
             ["python3", "-u", "-c", BOOTSTRAP, str(gateway_timeout), *options]
         )
-        ssh = ssh_arguments(args)
+        ssh = [] if local_gateway else ssh_arguments(args)
         if dashboard_viewer:
             port = args.cloud_port
             ssh[1:1] = ["-oClearAllForwardings=no", "-oExitOnForwardFailure=yes",
                         "-R", f"127.0.0.1:{port}:127.0.0.1:{port}"]
-        gateway = process([*ssh, command], board_log, stdin=subprocess.PIPE)
+        gateway_cmd = [sys.executable, "-u", "-c", BOOTSTRAP, str(gateway_timeout), *options] if local_gateway else [*ssh, command]
+        gateway = process(gateway_cmd, board_log, stdin=subprocess.PIPE)
         cleanup.callback(close_gateway, gateway)
         gateway.stdin.write(gateway_binary(tls))
         gateway.stdin.flush()
-        port = wait_until(lambda: gateway_address(board, board_log), label="ARM64 gateway listener")
+        port = wait_until(lambda: gateway_address(board, board_log, local_gateway=local_gateway), label="gateway listener")
 
-        name = "efw-hil-" + uuid.uuid4().hex[:10]
         docker = [
-            "docker", "run", "--rm", "--init", "--name", name, "--network", "bridge",
+            "docker", "run", "--rm", "--init", "--name", name, "--network", network,
             "--env", "ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST", "--env", "PYTHONUNBUFFERED=1",
             "--env", "PYTHONPATH=/workspace",
         ]
@@ -343,7 +359,7 @@ def run(args, logdir, *, dashboard_viewer=None):
 
             viewer = dashboard_viewer or open_dashboard
             viewer(url, admin if args.dashboard_admin else token, duration=None if args.keep_open else 1200,
-                           administrator=args.dashboard_admin)
+                           administrator=args.dashboard_admin, **({} if dashboard_viewer else {"rviz": args.rviz_stream}))
         elif args.benchmark:
             from harness.acceptance.performance import benchmark
 
@@ -436,8 +452,11 @@ def main():
     browser.add_argument("--recovery", action="store_true", help="interrupt and restart the temporary robot adapter")
     parser.add_argument("--dashboard-admin", action="store_true", help="log in as temporary demo administrator")
     parser.add_argument("--rviz-stream", action="store_true", help="render RViz in a private virtual screen")
+    parser.add_argument("--local-gateway", action="store_true")
     parser.add_argument("--keep-open", action="store_true", help="keep the operator session until its window closes")
     args = parser.parse_args()
+    if args.local_gateway and not (args.open_dashboard and args.secure and str(args.rk_host) == "127.0.0.1"):
+        parser.error("local simulation requires secure loopback Dashboard")
     if args.keep_open and not args.open_dashboard:
         parser.error("--keep-open requires --open-dashboard")
     if args.rviz_stream and not (args.open_dashboard and args.secure):
@@ -450,7 +469,7 @@ def main():
     subprocess.run([sys.executable, "simulation/models/fetch_go2.py"], cwd=ROOT, check=True)
     log_base = ROOT / "harness/reports/local"
     log_base.mkdir(exist_ok=True)
-    logdir = Path(tempfile.mkdtemp(prefix="hil-three-nodes-", dir=log_base))
+    logdir = Path(tempfile.mkdtemp(prefix="local-sim-" if args.local_gateway else "hil-three-nodes-", dir=log_base))
     print(f"Raw logs: {logdir}", flush=True)
     try:
         requests = run(args, logdir)

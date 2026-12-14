@@ -4,7 +4,7 @@ import asyncio
 import json
 from contextlib import suppress
 
-from protocols.go2_onboard import fixed_params, MAX_ENVELOPE, MOTION_ACTIONS, MOTION_CHECKS, MOTION_FAILURES, MOTION_TIMEOUT, OnboardError, receipt_data, RECEIPT_DOMAIN, sign
+from protocols.go2_onboard import fixed_params, FORBIDDEN_ACTIONS, MAX_ENVELOPE, MOTION_ACTIONS, MOTION_CHECKS, MOTION_FAILURES, MOTION_TIMEOUT, OnboardError, receipt_data, RECEIPT_DOMAIN, sign
 
 from robot.go2_adapter import AdapterError
 
@@ -48,7 +48,7 @@ async def close(writer):
 
 async def listen(host, port, gateway_ip, boundary, *, posture=False, motion=False):
     """Bind one explicit IPv4 address and accept read-only requests from the gateway."""
-    posture_actions = frozenset(("stand", "crouch")) if posture else frozenset()
+    posture_actions = frozenset(("stand", "crouch", *(FORBIDDEN_ACTIONS if motion else ()))) if posture else frozenset()
     travel = frozenset(MOTION_ACTIONS) if motion else frozenset()
     stop_actions = {"stop"} if motion else set()
     lock = asyncio.Lock()
@@ -132,11 +132,13 @@ async def listen(host, port, gateway_ip, boundary, *, posture=False, motion=Fals
                                           action=action, reason=error.code, **error.diagnostics)), flush=True)
                 else:
                     print(json.dumps(dict(event="command_failure", request_id=request["request_id"],
-                                          action=action, reason=error.code)), flush=True)
+                                          action=action, reason=error.code, **error.diagnostics)), flush=True)
                 result = {"error": error.code}
             if action not in READ_ONLY:
+                diagnostics = result if action in travel and "error" not in result else {}
                 print(json.dumps(dict(event="verified_command_result", request_id=request["request_id"],
-                                      subject=request["subject"], action=action, ok="error" not in result)), flush=True)
+                                      subject=request["subject"], action=action, ok="error" not in result,
+                                      **diagnostics)), flush=True)
             signature = boundary.key.sign(RECEIPT_DOMAIN, receipt_data(request, result))
             await write_message(writer, {"result": result, "signature": signature})
         except (ValueError, TypeError, KeyError, OSError, RuntimeError, asyncio.TimeoutError) as error:

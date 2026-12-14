@@ -1,0 +1,126 @@
+{
+  "backend_errors": [],
+  "cpu_features": [],
+  "crypto_entries": [
+    {
+      "driver": "aes-generic",
+      "name": "aes"
+    },
+    {
+      "driver": "xctr-aes-vaes-avx2",
+      "name": "xctr(aes)"
+    },
+    {
+      "driver": "ctr-aes-vaes-avx2",
+      "name": "ctr(aes)"
+    },
+    {
+      "driver": "xts-aes-vaes-avx2",
+      "name": "xts(aes)"
+    },
+    {
+      "driver": "rfc4106-gcm-aesni-avx",
+      "name": "rfc4106(gcm(aes))"
+    },
+    {
+      "driver": "generic-gcm-aesni-avx",
+      "name": "gcm(aes)"
+    },
+    {
+      "driver": "xctr-aes-aesni-avx",
+      "name": "xctr(aes)"
+    },
+    {
+      "driver": "ctr-aes-aesni-avx",
+      "name": "ctr(aes)"
+    },
+    {
+      "driver": "xts-aes-aesni-avx",
+      "name": "xts(aes)"
+    },
+    {
+      "driver": "rfc4106-gcm-aesni",
+      "name": "rfc4106(gcm(aes))"
+    },
+    {
+      "driver": "generic-gcm-aesni",
+      "name": "gcm(aes)"
+    },
+    {
+      "driver": "xts-aes-aesni",
+      "name": "xts(aes)"
+    },
+    {
+      "driver": "ctr-aes-aesni",
+      "name": "ctr(aes)"
+    },
+    {
+      "driver": "cts-cbc-aes-aesni",
+      "name": "cts(cbc(aes))"
+    },
+    {
+      "driver": "cbc-aes-aesni",
+      "name": "cbc(aes)"
+    },
+    {
+      "driver": "ecb-aes-aesni",
+      "name": "ecb(aes)"
+    },
+    {
+      "driver": "aes-aesni",
+      "name": "aes"
+    }
+  ],
+  "independent_engine": {
+    "entries": [],
+    "measured": false,
+    "note": "No independent Rockchip AES engine benchmark is claimed unless a registered entry is observed.",
+    "observed": false
+  },
+  "measurements": [
+    {
+      "backend": "openssl-evp-default",
+      "chunk_bytes": 16384,
+      "elapsed_ms": 2.097,
+      "iterations": 100,
+      "roundtrip_verified": true,
+      "tamper_rejected": true,
+      "throughput_mbps": 12498.492
+    },
+    {
+      "backend": "af_alg:gcm(aes)",
+      "chunk_bytes": 16384,
+      "elapsed_ms": 102.954,
+      "iterations": 100,
+      "roundtrip_verified": true,
+      "tamper_rejected": true,
+      "throughput_mbps": 254.623
+    },
+    {
+      "backend": "af_alg:generic-gcm-aesni-avx",
+      "chunk_bytes": 16384,
+      "elapsed_ms": 163.012,
+      "iterations": 100,
+      "roundtrip_verified": true,
+      "tamper_rejected": true,
+      "throughput_mbps": 160.812
+    },
+    {
+      "backend": "af_alg:generic-gcm-aesni",
+      "chunk_bytes": 16384,
+      "elapsed_ms": 111.663,
+      "iterations": 100,
+      "roundtrip_verified": true,
+      "tamper_rejected": true,
+      "throughput_mbps": 234.763
+    }
+  ],
+  "openssl_version": "OpenSSL 3.5.5 27 Jan 2026",
+  "platform": {
+    "machine": "x86_64",
+    "release": "6.18.58.1-microsoft-standard-WSL2",
+    "system": "Linux"
+  },
+  "schema": 1,
+  "timestamp": "2026-12-14T12:14:13.498629+00:00"
+}

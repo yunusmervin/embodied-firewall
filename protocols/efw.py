@@ -6,7 +6,7 @@ import math
 import re
 from dataclasses import dataclass
 
-from protocols.go2_onboard import MOTION_ACTIONS, MOTION_CHECKS, MOTION_FAILURES
+from protocols.go2_onboard import FORBIDDEN_ACTIONS, MOTION_ACTIONS, MOTION_CHECKS, MOTION_FAILURES, valid_motion_receipt
 
 VERSION = 1
 MAX_FRAME = 8192
@@ -68,7 +68,7 @@ def valid_command(payload):
     if not isinstance(payload, dict):
         return False
     action = payload.get("action")
-    if action in ("stand", "crouch", "stop", "status", "resume_motion", *MOTION_CHECKS, *MOTION_ACTIONS):
+    if action in ("stand", "crouch", "stop", "status", "resume_motion", *MOTION_CHECKS, *MOTION_ACTIONS, *FORBIDDEN_ACTIONS):
         return fields(payload, ("action",))
     if action != "move" or not fields(payload, ("action", "x", "y", "yaw", "duration_ms")):
         return False
@@ -126,8 +126,10 @@ def valid_payload(kind, payload):
         return valid_management(payload)
     if kind == "management_result" and fields(payload, ("ok", "management")):
         return payload["ok"] is True and valid_management_state(payload["management"])
-    if kind == "result" and fields(payload, ("ok", "completed", "stop_acknowledged", "final_state_available", "stationary")):
-        return all(value is True for value in payload.values())
+    if kind == "result" and isinstance(payload, dict) and payload.get("ok") is True:
+        receipt = {name: value for name, value in payload.items() if name != "ok"}
+        if valid_motion_receipt(receipt):
+            return True
     if kind == "result" and fields(payload, ("ok", "stop_requested", "stop_acknowledged")):
         return all(value is True for value in payload.values())
     if kind == "result" and fields(payload, ("ok", "resumed")):

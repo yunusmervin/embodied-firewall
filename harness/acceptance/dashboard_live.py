@@ -1,5 +1,7 @@
 """Open a live read/controller view in an isolated Windows Edge profile."""
 
+from contextlib import ExitStack
+import os
 import re
 import subprocess
 import tempfile
@@ -34,7 +36,31 @@ def debug_endpoint(profile, process):
     raise RuntimeError("Windows Edge debugging endpoint unavailable")
 
 
-def open_dashboard(url, token, *, duration, administrator=False, onboard=False, motion=False, simulation=None):
+def install_browser_fullscreen(page):
+    """Expose Edge window fullscreen control to the local demo page."""
+    session = page.context.new_cdp_session(page)
+    window_id = session.send("Browser.getWindowForTarget")["windowId"]
+    initial = session.send("Browser.getWindowBounds", {"windowId": window_id})["bounds"]["windowState"]
+    restore_state = initial if initial in ("normal", "maximized") else "maximized"
+
+    def state():
+        bounds = session.send("Browser.getWindowBounds", {"windowId": window_id})["bounds"]
+        return bounds["windowState"] == "fullscreen"
+
+    def toggle():
+        if state():
+            session.send("Browser.setWindowBounds", {"windowId": window_id, "bounds": {"windowState": "normal"}})
+            if restore_state == "maximized":
+                session.send("Browser.setWindowBounds", {"windowId": window_id, "bounds": {"windowState": "maximized"}})
+        else:
+            session.send("Browser.setWindowBounds", {"windowId": window_id, "bounds": {"windowState": "fullscreen"}})
+        return state()
+
+    page.expose_function("efwToggleBrowserFullscreen", toggle)
+    page.expose_function("efwBrowserFullscreenState", state)
+
+
+def open_dashboard(url, token, *, duration, administrator=False, onboard=False, motion=False, simulation=None, rviz=False):
     if not EDGE.is_file():
         raise RuntimeError("Microsoft Edge is unavailable on the Windows host")
     with tempfile.TemporaryDirectory(prefix="efw-dashboard-", dir=windows_local_appdata(),
@@ -49,7 +75,7 @@ def open_dashboard(url, token, *, duration, administrator=False, onboard=False, 
             )
         try:
             endpoint = debug_endpoint(profile, process)
-            with sync_playwright() as playwright:
+            with sync_playwright() as playwright, ExitStack() as cleanup:
                 browser = playwright.chromium.connect_over_cdp(endpoint, timeout=10000)
                 try:
                     pages = [page for context in browser.contexts for page in context.pages]
@@ -57,19 +83,21 @@ def open_dashboard(url, token, *, duration, administrator=False, onboard=False, 
                     if page is None:
                         page = browser.contexts[0].new_page()
                         page.goto(url)
+                    install_browser_fullscreen(page)
                     if simulation:
+                        from deployment.dashboard_tabs import pair_tabs
                         simulation_url, simulation_token = simulation
-                        page.goto(simulation_url)
-                        page.evaluate("([peer, credential]) => { sessionStorage.setItem('efw-peer', peer); "
-                                      "sessionStorage.setItem('efw-demo-admin', credential); }", [url, simulation_token])
-                        page.reload()
-                        expect(page.locator("#identity")).to_have_text("管理员")
-                        expect(page.locator("#rviz-live-image")).to_have_js_property("complete", True)
-                        expect(page.locator("#rviz-live-image")).to_be_visible(timeout=60000)
-                        expect(page.locator("#screen-links")).to_have_text("2 / 2", timeout=45000)
-                        page.select_option("#device", "peer-scene")
-                        page.wait_for_url(url + "/")
-                        page.evaluate("peer => sessionStorage.setItem('efw-peer', peer)", simulation_url)
+                        sim_page = page.context.new_page()
+                        install_browser_fullscreen(sim_page)
+                        sim_page.goto(simulation_url)
+                        pair_tabs(sim_page, page)
+                        sim_page.get_by_label("访问令牌").fill(simulation_token)
+                        sim_page.get_by_role("button", name="登录").click()
+                        expect(sim_page.locator("#identity")).to_have_text("管理员")
+                        expect(sim_page.locator("#rviz-live-image")).to_have_js_property("complete", True)
+                        expect(sim_page.locator("#rviz-live-image")).to_be_visible(timeout=60000)
+                        expect(sim_page.locator("#screen-links")).to_have_text("2 / 2", timeout=45000)
+                        page.bring_to_front()
                     field = page.get_by_label("访问令牌")
                     expect(field).to_be_visible()
                     field.evaluate("(element, secret) => {element.value = secret;}", token)
@@ -78,7 +106,7 @@ def open_dashboard(url, token, *, duration, administrator=False, onboard=False, 
                     expect(page.locator("#cloud-link")).to_have_text("TLSv1.3 · 双向认证", timeout=18000)
                     if onboard:
                         expect(page.locator("#screen-links")).to_have_text("1 / 1", timeout=24000)
-                        expect(page.locator("#robot-link")).to_contain_text("请求已认证", timeout=24000)
+                        expect(page.locator("#robot-link")).to_have_text("机内以太网 · 请求签名认证", timeout=24000)
                         expect(page.locator("#go2-camera-image")).to_be_visible(timeout=24000)
                         expect(page.locator("#go2-camera-image")).to_have_attribute("src", re.compile("^blob:"))
                         move = expect(page.locator('[data-command="move"]'))
@@ -87,11 +115,27 @@ def open_dashboard(url, token, *, duration, administrator=False, onboard=False, 
                         else:
                             move.to_be_disabled()
                     else:
-                        expect(page.locator("#robot-link")).to_have_text("TLSv1.3 · 双向认证", timeout=24000)
+                        expect(page.locator("#robot-link")).to_have_text("仿真 TCP 链路 · TLSv1.3 双向认证", timeout=24000)
                         expect(page.locator("#device-state")).to_contain_text("12", timeout=24000)
                     if administrator and not onboard:
+                        if rviz:
+                            expect(page.locator("#screen-links")).to_have_text("2 / 2", timeout=45000)
+                            page.wait_for_function("() => document.querySelector('#rviz-live-image')?.naturalWidth > 0", timeout=60000)
                         expect(page.locator("#certificate-list").get_by_text("待激活", exact=True)).to_be_visible()
                         page.locator("#certificates").scroll_into_view_if_needed()
+                    if administrator and rviz and not onboard and os.getenv("EFW_OFFLINE_ONBOARD_TAB") == "1":
+                        from deployment.dashboard_tabs import pair_tabs
+                        from deployment.offline_onboard import offline_onboard
+                        offline_url, offline_token = cleanup.enter_context(offline_onboard())
+                        offline = page.context.new_page()
+                        install_browser_fullscreen(offline)
+                        offline.goto(offline_url)
+                        pair_tabs(page, offline)
+                        offline.get_by_label("访问令牌").fill(offline_token)
+                        offline.get_by_role("button", name="登录").click()
+                        expect(offline.locator("#identity")).to_have_text("管理员")
+                        expect(offline.locator("#device option[value=peer-scene]")).to_have_count(1)
+                        expect(offline.locator("#screen-robot")).to_have_text("离线")
                     page.bring_to_front()
                     print(f"Dashboard open in Windows Edge: {url}; authenticated {'administrator' if administrator else 'operator'}; Go2 online", flush=True)
                     deadline = float("inf") if duration is None else time.monotonic() + duration
