@@ -40,7 +40,8 @@ def offline_onboard():
                 if not worker.is_alive() or time.monotonic() > deadline:
                     raise RuntimeError("offline administrator view unavailable")
                 time.sleep(.05)
-            yield url, token
+            with app.state.report_lifetime():
+                yield url, token
         finally:
             server.should_exit = True
             worker.join(timeout=5)

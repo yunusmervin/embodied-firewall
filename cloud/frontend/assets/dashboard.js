@@ -36,7 +36,7 @@ function showPolicyEditor(device) {
   const whitelistActions = ["stand","crouch","status","stop",...(real ? Object.values(travel) : ["move"])];
   const rule = activeRule();
   const defaults = rule?.commands ?? [];
-  field.replaceChildren(element("legend","指令管控"));
+  field.replaceChildren(element("legend","允许执行的指令"));
   for (const [kind, actions] of [["whitelist", whitelistActions], ["blacklist", real ? demoActions : []]]) {
     if (!actions.length) continue;
     const row = document.createElement("div");
@@ -106,14 +106,22 @@ function refreshFailed(error) {
   }
 }
 
+// Keep protocol IDs and option values intact. Translate only text presented to users.
+function displayName(value) {
+  return String(value).replace(/(?<![a-z0-9])rk[-_ ]?3588(?![a-z0-9])(?:\s*(?:具身)?防火墙)?/gi, "具身防火墙")
+    .replace(/(?<![a-z0-9])wsl2?(?![a-z0-9])(?:\s*(?:业务中心|服务中心|数据中心))?/gi, "数据中心");
+}
+
 function info(message, error = false) {
-  by("feedback").textContent = message;
-  by("feedback").classList.toggle("error", error);
+  for (const id of ["feedback", "behavior-feedback"]) {
+    by(id).textContent = displayName(message);
+    by(id).classList.toggle("error", error);
+  }
 }
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
+  if (text !== undefined) node.textContent = displayName(text);
   if (className) node.className = className;
   return node;
 }
@@ -130,8 +138,7 @@ function list(id, items, render, empty) {
 }
 
 function showTopology(gateway, onboard) {
-  by("gateway-location").textContent = gateway.local ? "WSL 本机网关" : onboard ? "机载网关" : "安全网关";
-  by("gateway-health").textContent = `业务中心 API 已响应 · 网关${gateway.online ? "在线" : "离线"}`;
+  by("gateway-health").textContent = `管理中心已连接 · 网关${gateway.online ? "在线" : "离线"}`;
   by("active-version").textContent = gateway.confirmed?.policy_version ?? "—";
   const links = [
     ["cloud-link", gateway.tls ? `${gateway.tls} · 双向认证` : null],
@@ -152,7 +159,7 @@ const otaLabels = {
 const otaCases = {valid:"合法更新",tampered:"内容篡改",untrusted:"不可信签名",rollback:"旧版本回退"};
 const eventNames = {
   warehouse_zone:"本地围栏判定",multimodal_verified:"本机样本校验",
-  ota_validation:"业务中心 OTA 演练",
+  ota_validation:"数据中心 OTA 演练",
   gateway_connected:"网关认证",gateway_disconnected:"网关断开",device_online:"设备上线",device_offline:"设备离线",
   device_registered:"设备注册",device_configured:"设备变更",command_result:"指令回执",gateway_management:"网关管理回执",
   certificate_staged:"证书入库",certificate_activated:"证书激活",certificate_revoked:"证书撤销",
@@ -175,7 +182,7 @@ function showEvents() {
       : [actionNames[event.action] ?? event.action, event.ok === undefined ? "" : event.ok ? "成功" : (rejectionNames[event.reason] ?? event.reason), event.request_id,
       event.version ? `v${event.version}` : ""].filter(Boolean).join(" · ") || event.device_id || "—";
     row.append(element("td", eventTime(event.timestamp)),
-               element("td", eventNames[event.event] || event.event), element("td", summary.replace(/\brk3588\b/gi, "防火墙")));
+               element("td", eventNames[event.event] || event.event), element("td", summary));
     return row;
   }));
   scroller.scrollTop = 0;
@@ -184,19 +191,6 @@ function showEvents() {
     ? `${Math.ceil(tenth.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top + 2)}px`
     : "none";
   scroller.scrollTop = scrollTop;
-}
-
-function alignAuditAndPolicy() {
-  const policy = by("policy");
-  const events = by("events");
-  policy.style.minHeight = "";
-  events.style.minHeight = "";
-  if (window.innerWidth <= 1050) return;
-  const policyBox = policy.getBoundingClientRect();
-  const eventsBox = events.getBoundingClientRect();
-  const bottom = Math.max(policyBox.bottom, eventsBox.bottom);
-  policy.style.minHeight = `${Math.ceil(bottom - policyBox.top)}px`;
-  events.style.minHeight = `${Math.ceil(bottom - eventsBox.top)}px`;
 }
 
 function activeRule() {
@@ -247,11 +241,11 @@ function showSecurityAcceptance() {
   };
   by("mtls-evidence").textContent = data.mode === "onboard"
     ? `上联：${link(gateway.tls)}。机内：${onboardDiagnostics[data.onboard_diagnostic] ?? "等待网关连接"}。`
-    : `业务中心 ↔ 安全盒子：${link(gateway.tls)}。安全盒子 ↔ Go2：${link(gateway.robot_tls)}。`;
+    : `数据中心 ↔ 安全盒子：${link(gateway.tls)}。安全盒子 ↔ Go2：${link(gateway.robot_tls)}。`;
   const result = data.events.find(event => event.event === "command_result" &&
     event.device_id === selected()?.id && event.action === "status" && event.reason === "denied");
   by("default-check").textContent = result ? `最近一次拒绝 · ${result.request_id}`
-    : defaultCheckReady() ? "可发起查询验收" : "请先下发不允许查询的策略";
+    : defaultCheckReady() ? "可验证查询权限" : "暂无查询拦截记录";
 }
 
 let lastDenialSeq;
@@ -281,24 +275,25 @@ function showGatewayAudit(denied) {
 function showFirewall() {
   showSecurityAcceptance();
   const onboard = data.mode === "onboard";
-  by("firewall-title").textContent = onboard ? "网关策略执行" : "防火墙策略验证";
+  by("firewall-title").textContent = onboard ? "网关策略执行" : "具身防火墙策略验证";
   by("firewall-tests").hidden = selected()?.id !== (onboard ? realGo2.id : "go2-sim");
   by("firewall-case-label").textContent = onboard ? "最近拦截" : "验证项目";
   const event = firewallRequest
     ? data.events.find(item => item.event === "command_result" && item.request_id === firewallRequest)
     : data.events.find(item => item.event === "command_result" && item.reason === "denied");
   const verdict = by("firewall-verdict");
-  by("firewall-version").textContent = `v${data.gateway.confirmed?.policy_version ?? "—"}`;
+  const version = data.gateway.confirmed?.policy_version;
+  by("firewall-version").textContent = version == null ? "—" : "v" + version;
   document.querySelectorAll("#firewall-tests [data-firewall-test]").forEach(node => {
     node.disabled = busy || !selected()?.enabled || (onboard ? !data.gateway.online : !selected()?.online);
-    node.title = onboard ? "真狗策略未授权通用移动，网关将拒绝并记录审计；不会执行运动" : "";
+    node.title = onboard ? "当前策略禁止通用移动，网关将拦截并记录该指令" : "";
   });
   if (data.security_lab && !onboard) {
     const latest = data.events.find(item=>item.event==="command_result" && item.device_id===selected()?.id);
     by("firewall-title").textContent="网关策略与执行回执";
     by("firewall-case-label").textContent="最近指令";
     by("firewall-case").textContent=latest?(actionNames[latest.action]||latest.action):"—";
-    by("firewall-request").textContent=latest?.request_id||"—";
+    by("firewall-request").textContent=displayName(latest?.request_id||"—");
     by("firewall-audit").textContent=latest?eventTime(latest.timestamp):"—";
     verdict.textContent=!data.gateway.online?"网关离线":data.gateway.confirmed?.policy_version==null?"等待策略回执":"策略已确认";
     by("firewall-summary").textContent=!latest?"等待首条控制指令":latest.ok?"已收到本体执行成功回执":(rejectionNames[latest.reason]||"未确认执行成功");
@@ -311,9 +306,9 @@ function showFirewall() {
     verdict.textContent = !data.gateway.online ? "网关离线"
       : data.gateway.confirmed?.policy_version == null ? "等待策略回执" : "策略已确认";
     by("firewall-summary").textContent = denied
-      ? "最近一次拒绝来自网关审计；真狗未执行该请求。" : "当前审计窗口暂无策略拒绝记录。";
+      ? "网关已拦截最近一次违规指令，本体未执行。" : "近期暂无指令被拦截。";
     by("firewall-case").textContent = denied ? `${actionNames[denied.action] ?? denied.action} · ${deniedCase(denied)}` : "—";
-    by("firewall-request").textContent = denied?.request_id ?? "—";
+    by("firewall-request").textContent = displayName(denied?.request_id ?? "—");
     showGatewayAudit(denied);
     const defaultButton = document.querySelector('[data-firewall-test="default"]');
     defaultButton.disabled = busy || !selected()?.online || !selected()?.enabled || !defaultCheckReady();
@@ -328,7 +323,7 @@ function showFirewall() {
   verdict.textContent = "已拦截";
   by("firewall-summary").textContent = data.mode === "onboard" ? "安全盒子已拒绝，真狗未执行" : "安全盒子已拒绝，仿真端未执行";
   by("firewall-case").textContent = deniedCase(event);
-  by("firewall-request").textContent = event.request_id;
+  by("firewall-request").textContent = displayName(event.request_id);
   by("firewall-audit").textContent = "指令回执 · 策略拒绝";
 }
 
@@ -373,7 +368,7 @@ function showDevice(device, deviceStatus, bound) {
   const realSelected = device.id === realGo2.id;
   by("go2-demo-group").hidden = !(realSelected && bound && data.admin);
   const deviceName = realSelected ? "Unitree Go2" : device.id === "go2-sim" ? "Go2 仿真" : device.label || device.id;
-  by("current-device-title").textContent = `当前设备：${deviceName}`;
+  by("current-device-title").textContent = `当前设备：${displayName(deviceName)}`;
 
   by("robot-platform-status").textContent = deviceStatus;
   by("robot-platform-status").classList.toggle("online", deviceStatus === "在线");
@@ -385,7 +380,7 @@ function showDevice(device, deviceStatus, bound) {
   by("ota-actions").closest("details").hidden = onboard;
   by("onboard-auth").hidden = !onboard;
   by("onboard-auth").textContent = data.onboard_link === "authenticated"
-    ? "业务中心与安全盒子采用双向证书认证。Jetson 已通过签名请求认证。" : "等待 Jetson 签名认证回执";
+    ? "数据中心与安全盒子采用双向证书认证。Jetson 已通过签名请求认证。" : "等待本体返回身份认证结果";
   by("toggle-device").hidden = onboard || !bound;
   by("rviz-display").hidden = realSelected || !bound;
   by("go2-camera-display").hidden = !realSelected;
@@ -400,7 +395,7 @@ function showDevice(device, deviceStatus, bound) {
   by("device-state").replaceChildren(...entries.map(([name,value]) => {
     const item = document.createElement("div");
     item.className = "device-metric";
-    item.append(element("dt",`${name}：`),element("dd",value));
+    item.append(element("dt",name),element("dd",value));
     return item;
   }));
   if (!bound) {
@@ -421,7 +416,7 @@ function showDevice(device, deviceStatus, bound) {
   const diagnostics = motion && Number.isFinite(motion.body_height_m) && Number.isInteger(motion.marker)
     ? ` · 机身高度 ${Math.round(motion.body_height_m * 100)} cm · 状态标记 ${motion.marker}` : "";
   motionNote.textContent = data.go2_motion ? motionMessage + diagnostics
-    : data.go2_posture ? "当前会话未开放移动和演示动作" : "当前真狗会话仅支持状态查询和画面查看，策略授权不会开启运动控制。";
+    : data.go2_posture ? "真机 · 姿态控制模式" : "真机 · 查看模式";
   const rule = activeRule();
   document.querySelectorAll("[data-command]").forEach(node => {
     const action = node.dataset.command;
@@ -439,9 +434,9 @@ function showDevice(device, deviceStatus, bound) {
     cert.fingerprint === data.demo_certificate && cert.status === "active" && !cert.expired);
   const hasActive = certificates.some(cert => cert.status === "active" && !cert.expired);
   const recovery = by("certificate-recovery");
-  recovery.hidden = !device.managed || device.online;
+  recovery.hidden = onboard || !device.managed || device.online;
   recovery.textContent = !hasActive
-    ? "设备没有有效证书。恢复当前会话需为机器人配置新证书及对应私钥，再在此导入并激活新公钥证书，最后启用设备。临时演示也可重新启动整套验收会话。"
+    ? "设备无有效证书。请更新设备证书和私钥，再导入并激活对应公钥证书，重新启用设备。"
     : !device.enabled ? "设备已禁用。请确认机器人已配置当前生效证书，再启用设备。"
       : "设备尚未连接。请检查机器人是否使用当前生效证书。";
   by("toggle-device").disabled = !device.managed || (!device.enabled && !hasActive);
@@ -492,7 +487,7 @@ async function refresh() {
   const eventScrollTop = eventScroller.scrollTop;
   if (reconnecting) {
     reconnecting = false;
-    info("已重新连接");
+    info("管理中心已重新连接");
   }
   by("identity").textContent = data.admin ? "管理员" : "操作员";
   by("login").hidden = true;
@@ -583,6 +578,7 @@ function showGo2Security(device, visible) {
   }
   by("security-lab").hidden = data.security_lab !== true || data.mode === "onboard" || (device.id === realGo2.id && data.devices.length > 0);
   if (!by("security-lab").hidden) by("firewall-tests").hidden = true;
+  window.operations?.update(data,device,visible);
   if (!visible) return;
   const gateway = data.gateway;
   const connected = gateway.online && data.controller === "online";
@@ -595,11 +591,10 @@ function showGo2Security(device, visible) {
   by("go2-xy").textContent = [position?.x,position?.y].every(Number.isFinite)
     ? [position.x,position.y].map(v=>fmt(v,2)).join(" / ")+" m" : "—";
   by("go2-gap").textContent = Number.isFinite(fence?.distance_m) ? fmt(Math.abs(fence.distance_m),2)+" m" : "—";
-  by("go2-map-version").textContent = fence?.map_version!=null ? "真机地图 v"+fence.map_version : "等待真机地图";
-  by("go2-map-hint").textContent = !connected ? "等待 Jetson 与 Go2 控制器上线" :
-    fence?.status || "等待定位与围栏策略回执";
+  by("go2-map-version").textContent = fence?.map_version!=null ? "真机地图 v"+fence.map_version : "";
   by("go2-fence-version").textContent = fence?.version!=null ? "v"+fence.version : "—";
-  by("go2-uplink").textContent = session ? "TLS 1.3 · "+(session.cipher||"双向认证") : "中心至网关未连接";
+  by("go2-uplink").parentElement.hidden = !gateway.online;
+  by("go2-uplink").textContent = session ? "TLS 1.3 · "+(session.cipher||"双向认证") : "数据中心至网关未连接";
   by("go2-local-auth").textContent = gateway.online && data.onboard_link === "authenticated" ? "机内请求签名已认证" : "机内请求签名未确认";
   renderFlows("go2",session);
 }
@@ -614,8 +609,8 @@ function renderSelection() {
   by("screen-links-label").textContent = real ? "上联双向认证" : "双向认证链路";
   by("screen-links").textContent = !bound ? "—" : real ? `${Number(gateway.tls === "TLSv1.3")} / 1` : `${links} / 2`;
   by("screen-robot-label").textContent = real ? "Go2 真机状态" : device.id === "go2-sim" ? "Go2 仿真状态" : "设备状态";
-  by("platform-name").textContent = real ? "Go2 真机" : device.id === "go2-sim" ? "Go2 仿真" : device.label;
-  const status = !bound ? "待接入" : !device.enabled ? "已禁用"
+  by("platform-name").textContent = real ? "Go2 真机" : device.id === "go2-sim" ? "Go2 仿真" : displayName(device.label);
+  const status = !bound ? "未连接" : !device.enabled ? "已禁用"
     : (real ? data.controller === "online" : device.online) ? "在线" : "离线";
   by("screen-robot").textContent = status;
   by("screen-policy").textContent = gateway.confirmed?.policy_version == null ? "—" : `v${gateway.confirmed.policy_version}`;
@@ -636,9 +631,7 @@ function renderSelection() {
   showEvents();
   showFirewall();
   showGo2Security(device, real && bound);
-  alignAuditAndPolicy();
 }
-window.addEventListener("resize", () => { if (data) alignAuditAndPolicy(); });
 
 async function work(action, message = "操作完成") {
   if (busy) return;
@@ -662,7 +655,7 @@ by("login").onsubmit = async event => {
   try {
     await refresh();
     if (localDemo && data?.admin && (data.rviz_stream || data.mode === "onboard")) sessionStorage.setItem(demoSession, token);
-    info("已连接");
+    info("管理中心已连接");
   } catch (error) { refreshFailed(error); }
 };
 by("logout").onclick = () => {
@@ -671,11 +664,18 @@ by("logout").onclick = () => {
   by("workspace").hidden = true; by("login").hidden = false; by("identity").textContent = "未登录"; info("");
   by("fullscreen").hidden = true; by("logout").hidden = true;
 };
-by("ota-review").onclick = () => {
-  const history = by("ota-validation");
-  history.scrollIntoView({block:"center"});
-  history.focus({preventScroll:true});
-};
+document.querySelector(".domain-nav").addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const domain = button.dataset.domain;
+  const card = button.id === "ota-review" ? by("ota-validation")
+    : domain === "behavior" ? by("behavior")
+    : document.querySelector(`.security-panels:not([hidden]) [data-module="${domain}"]`);
+  if (card) {
+    card.scrollIntoView({block:"start"});
+    card.focus({preventScroll:true});
+  }
+});
 by("device").onchange = async () => {
   if (by("device").value === "peer-scene") {
     if (busy) {
@@ -721,7 +721,7 @@ document.querySelectorAll("[data-firewall-test]").forEach(node => node.onclick =
     const result = await request(`/devices/${encodeURIComponent(selected().id)}/commands`,
       test.payload);
     firewallRequest = result.request_id;
-    by("firewall-request").textContent = result.request_id;
+    by("firewall-request").textContent = displayName(result.request_id);
     if (result.ok === false && result.error === "denied") {
       verdict.className = "verdict blocked";
       verdict.textContent = "已拦截";
@@ -999,7 +999,7 @@ async function updateGo2Camera() {
   const viewingCamera = () => credential && credential === token && data?.mode === "onboard" && selected()?.managed && selected().id === realGo2.id;
   if (!viewingCamera() || !data?.go2_camera) {
     clearGo2Camera();
-    by("go2-camera-status").textContent = "真狗摄像头待接入";
+    by("go2-camera-status").textContent = "暂无实时画面";
   } else {
     try {
       const response = await fetch("/api/go2/camera-frame", {

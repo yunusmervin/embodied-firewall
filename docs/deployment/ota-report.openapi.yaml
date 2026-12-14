@@ -1,0 +1,85 @@
+openapi: 3.1.0
+info:
+  title: OTA 观测上报
+  version: 1.0.0
+servers:
+  - url: https://{host}:{port}
+    variables:
+      host:
+        default: reports.example.invalid
+      port:
+        default: '48443'
+security:
+  - clientCertificate: []
+    reporterToken: []
+paths:
+  /api/demo/report/session:
+    get:
+      operationId: getReportSession
+      summary: 读取当前上报轮次
+      responses:
+        '200':
+          description: 当前轮次，禁止缓存
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [demo_run_id, device_id, agent_id, server_time]
+                properties:
+                  demo_run_id: { $ref: '#/components/schemas/Identifier' }
+                  device_id: { type: string, const: go2-real }
+                  agent_id: { $ref: '#/components/schemas/Identifier' }
+                  server_time: { type: string, format: date-time }
+        '403': { description: 上报身份无效 }
+  /api/demo/report:
+    post:
+      operationId: submitObservation
+      summary: 提交本轮单条测试端观测，上限 16 KiB
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Observation' }
+      responses:
+        '200':
+          description: 已记录。完全相同的重试返回原回执
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [demo_run_id, request_id, access_path, event_id, received_at]
+                properties:
+                  demo_run_id: { $ref: '#/components/schemas/Identifier' }
+                  request_id: { $ref: '#/components/schemas/Identifier' }
+                  access_path: { type: string, enum: [direct, guard] }
+                  event_id: { $ref: '#/components/schemas/Identifier' }
+                  received_at: { type: string, format: date-time }
+        '403': { description: 上报身份无效 }
+        '408': { description: 读取请求体超时 }
+        '409': { description: 轮次已切换 }
+        '413': { description: 请求体过大 }
+        '415': { description: 必须使用 application/json }
+        '422': { description: 字段无效、时间超窗或记录冲突 }
+components:
+  securitySchemes:
+    clientCertificate: { type: mutualTLS }
+    reporterToken: { type: http, scheme: bearer }
+  schemas:
+    Identifier:
+      type: string
+      pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$'
+    Observation:
+      type: object
+      additionalProperties: false
+      required: [demo_run_id, request_id, timestamp, access_path, result]
+      properties:
+        demo_run_id: { $ref: '#/components/schemas/Identifier' }
+        request_id: { $ref: '#/components/schemas/Identifier' }
+        access_path: { type: string, enum: [direct, guard] }
+        timestamp: { type: string, format: date-time, description: 与接收时间相差不超过 120 秒 }
+        result: { type: string, enum: [reachable, unreachable, exposed, denied, allowed, failed, success, unknown] }
+        duration_ms: { type: number, minimum: 0, maximum: 3600000 }
+        evidence_ref: { $ref: '#/components/schemas/Identifier' }
+        count: { type: integer, const: 1 }
+        data_mode: { type: string, const: live }
+        device_id: { type: string, const: go2-real }

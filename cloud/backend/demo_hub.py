@@ -27,7 +27,7 @@ SOURCES = {
 REPORT_FIELDS = {
     "demo_run_id", "event_id", "request_id", "timestamp", "device_id", "access_path", "count",
     "data_mode", "event_type", "result", "evidence_ref", "root_evidence_ref", "behavior_impact",
-    "evidence_source",
+    "evidence_source", "duration_ms",
 }
 REPORT_RESULTS = {
     "reachable", "unreachable", "exposed", "denied", "allowed", "failed", "success",
@@ -83,6 +83,9 @@ def validate_report(raw):
     for field in ("evidence_ref", "root_evidence_ref", "evidence_source"):
         if raw.get(field) is not None:
             identifier(raw[field], field)
+    if "duration_ms" in raw:
+        duration = raw["duration_ms"]
+        check(type(duration) in (float, int) and 0 <= duration <= 3600000, "duration_ms")
     if raw.get("behavior_impact") is not None:
         short(raw["behavior_impact"])
 
@@ -114,6 +117,8 @@ def normalize(source, raw):
                  result=short(raw.get("result") or "unknown"), evidence_source=origin,
                  evidence_trust_level=trust, data_mode=mode)
     if source == "reporter":
+        if "duration_ms" in raw:
+            event["duration_ms"] = raw["duration_ms"]
         for field in ("count", "evidence_ref", "root_evidence_ref", "behavior_impact"):
             event[field] = raw.get(field)
     if source == "guard":
@@ -161,6 +166,7 @@ def metrics(events):
                  and e.get("reason") not in ("invalid_request", "request_timeout")]
     reporters = [e for e in events if e["source"] == "reporter"]
     direct = sum(e["count"] for e in reporters if e["access_path"] == "direct")
+    guard_reports = sum(e["count"] for e in reporters if e["access_path"] == "guard")
     # Each guard decision is one proxy-path request. Corroborating reports share its
     # request ID. Keep their declared test volume separate from observed traffic.
     observed_ids = {e["request_id"] for e in decisions}
@@ -177,7 +183,7 @@ def metrics(events):
     hits = Counter(f"{e['policy_id']}:{e['policy_version']}" for e in decisions
                    if e["policy_id"] and e["policy_version"])
     out = dict(requests=direct + len(decisions), guard_requests=len(decisions), direct_tests=direct,
-               guard_tests=via_guard, unauthorized=len(unauthorized), blocked=blocked,
+               guard_reports=guard_reports, guard_tests=via_guard, unauthorized=len(unauthorized), blocked=blocked,
                block_rate=blocked / len(unauthorized) if unauthorized else None,
                illegal_forwarded=illegal, behavior_total=len(behavior), behavior_success=success,
                behavior_rate=success / len(behavior) if behavior else None, policy_hits=dict(hits))
@@ -261,7 +267,14 @@ class Hub:
                        for s, p, m, n, count in self.db.execute(
                            """SELECT source,path,mode,count(*),sum(coalesce(json_extract(body,'$.count'),1))
                               FROM demo_events WHERE run=? GROUP BY source,path,mode""", (run,))]
+        # Keep the two observations independent of pagination, replay and telemetry.
+        reports = {path: next((e for e in live if e["source"] == "reporter" and e["access_path"] == path), None)
+                   for path in ("direct", "guard")}
+        match = next((e for e in live if reports["guard"] and e["source"] == "guard"
+                      and e["event_type"] == "decision" and e["action"] in ("precheck", "probe")
+                      and e["request_id"] == reports["guard"]["request_id"]), None)
         return dict(demo_run_id=run, runs=runs, events=events, latest=latest,
+                    live_reports=reports, report_decision=match,
                     last_test=next((e for e in activity if e["source"] == "reporter"), None),
                     last_decision=next((e for e in activity if e["event_type"] == "decision"), None),
                     last_root=next((e for e in activity if e.get("root_evidence_ref")), None),
