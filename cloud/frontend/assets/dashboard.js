@@ -71,6 +71,7 @@ function eventTime(stamp) {
   return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
 }
 
+window.efwToken = () => token;
 async function request(path, payload) {
   const options = {headers:{Authorization:`Bearer ${token}`}};
   if (payload !== undefined) {
