@@ -204,117 +204,10 @@ placeholder.querySelector("svg").remove();
 placeholder.className="op-bar";
 placeholder.insertAdjacentHTML("beforeend",'<span id="last-odom"></span>');
 placeholder.insertAdjacentHTML("afterend",`
-<div class="op-bar"><button id="import-map">导入栅格图</button><input hidden id="map-file" type="file" accept="image/png,image/jpeg"><button id="map-open">绘制 / 编辑</button><span id="map-note"></span></div>
-<div class="map-grid"><div><canvas id="op-map" width="1200" height="650"></canvas>
-<div class="op-bar wide"><button id="zoom-in">＋</button><button id="zoom-out">－</button><button id="undo-point">撤销顶点</button><button id="clear-map">删除围栏</button><span id="coord"></span></div></div>
-<aside class="wide"><strong>禁区设置 · 本地草稿</strong>
-<label>围栏名称<input id="zone" value="禁区 A"></label><label>地图 ID<input id="map-id"></label>
-<label>地图版本<input id="map-ver" value="1"></label><label>坐标系<input id="frame" value="map"></label>
-<label>地图分辨率（米/像素）<input type="number" id="res" step="any" min="0"></label>
-<label>左下角原点 X / Y（米，北向上）</label><div class="op-bar"><input type="number" id="ox" value="0"><input type="number" id="oy" value="0"></div>
-<label>缓冲距离 m<input type="number" id="buffer" value="0.3" min="0" step="any"></label>
-<p>告警 3 次 · 立即趴下 · 120 秒内撤离 · A* 重规划</p>
-<button id="save-map">保存草稿</button>
-<details><summary>策略详情</summary><pre id="map-json"></pre></details></aside></div>
+<div id="geofence-editor"></div>
 <div id="geo-steps"><strong>避险流程</strong>${["正常运行","违规确认","告警与趴下","安全检查","站立","自主撤离","离开禁区","A* 重规划","恢复任务"].map(x=>"<span>"+x+"</span>").join("")}</div>
 `);
-const canvas=$("op-map"),ctx=canvas.getContext("2d"),fields=["zone","map-id","map-ver","frame","res","ox","oy","buffer"];
-let image,mapSource,points=[],scale=1,x=0,y=0,drag,version=0;
-function paint(){
- ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,1200,650);
- if(!image){
-  ctx.textAlign="center";ctx.fillStyle="#bcd7eb";ctx.font="bold 32px sans-serif";
-  ctx.fillText("＋  导入 SLAM 栅格地图",600,300);
-  ctx.font="24px sans-serif";ctx.fillText("支持 PNG、JPEG",600,360);return;
- }
- ctx.setTransform(scale,0,0,scale,x,y);ctx.drawImage(image,0,0);
- ctx.beginPath();points.forEach(p=>ctx.lineTo(...p));ctx.closePath();
- ctx.fillStyle="#ff304244";ctx.fill();
- const width=+$("buffer").value/+$("res").value;
- if(Number.isFinite(width)&&width>0){
-  ctx.strokeStyle="#ffa21366";ctx.lineWidth=2*width;ctx.setLineDash([10/scale,6/scale]);ctx.stroke();
- }
- ctx.setLineDash([]);ctx.strokeStyle="#ff505e";ctx.lineWidth=4/scale;ctx.stroke();
- for(const p of points){ctx.beginPath();ctx.arc(...p,8/scale,0,Math.PI*2);ctx.fillStyle="white";ctx.fill();ctx.stroke()}
-}
-function dirty(){put("map-note","草稿 · 未校准");put("map-json","保存后生成");paint()}
-function loadImage(src,restore=false){
- const im=new Image();
- im.onload=()=>{
-  URL.revokeObjectURL(im.src);mapSource=src;image=im;scale=Math.min(1200/im.width,650/im.height);x=(1200-im.width*scale)/2;y=(650-im.height*scale)/2;
-  if(!restore){points=[];dirty()}else paint();
- };
- im.onerror=()=>put("map-note","地图无法读取");const bytes=Uint8Array.from(atob(src.split(",")[1]),c=>c.charCodeAt(0));
- im.src=URL.createObjectURL(new Blob([bytes],{type:src.startsWith("data:image/png")?"image/png":"image/jpeg"}));
-}
-const key="efw.go2-real.map.v1";
-try{
- const saved=JSON.parse(localStorage.getItem(key));
- if(saved){
-  fields.forEach(id=>$(id).value=saved.inputs[id]);points=saved.points;version=saved.policy.version;
-  loadImage(saved.src,true);put("map-json",JSON.stringify(saved.policy,null,2));put("map-note","已保存 · 未校准 "+saved.date);
- }
-}catch{put("map-note","本机地图不可用")}
-paint();
-$("import-map").onclick=()=>$("map-file").click();
-$("map-open").onclick=()=>{if(!dlg.open)expand(geo);if(!image)$("map-file").click()};
-$("map-file").onchange=ev=>{
- const file=ev.target.files[0];if(!file)return;
- const reader=new FileReader();
- reader.onload=()=>{if(!dlg.open)expand(geo);$("map-id").value=file.name;$("res").value="";loadImage(reader.result)};
- reader.readAsDataURL(file);
-};
-fields.forEach(id=>$(id).oninput=dirty);
-function pixel(e){
- const rect=canvas.getBoundingClientRect();
- return [((e.clientX-rect.left)*1200/rect.width-x)/scale,((e.clientY-rect.top)*650/rect.height-y)/scale];
-}
-const inside=([a,b])=>a>=0&&b>=0&&a<=image.width&&b<=image.height;
-canvas.onpointerdown=e=>{
- if(!image)return $("map-file").click();
- if(!dlg.open)return expand(geo);
- const p=pixel(e);canvas.setPointerCapture(e.pointerId);
- const i=points.findIndex(q=>Math.hypot(q[0]-p[0],q[1]-p[1])*scale<14);
- if(e.shiftKey)drag={p};
- else if(inside(p)){drag={i:i<0?points.push(p)-1:i};dirty()}
-};
-canvas.onpointermove=e=>{
- if(!image)return;
- const p=pixel(e);put("coord",p.map(Math.round).join(", ")+" px · Shift 拖动平移");
- if(!drag)return;
- if(drag.p){x+=(p[0]-drag.p[0])*scale;y+=(p[1]-drag.p[1])*scale;paint()}
- else if(inside(p)){points[drag.i]=p;dirty()}
-};
-canvas.onlostpointercapture=()=>drag=null;
-for(const [id,f] of [["zoom-in",1.25],["zoom-out",.8]])$(id).onclick=()=>{scale*=f;x=600+(x-600)*f;y=325+(y-325)*f;paint()};
-$("undo-point").onclick=()=>{points.pop();dirty()};
-$("clear-map").onclick=()=>{points=[];dirty()};
-function validPolygon(){
- const cross=([a,b],[c,d],[e,f])=>(c-a)*(f-b)-(d-b)*(e-a);
- const n=points.length,at=i=>points[i%n];
- if(n<3||!points.every(inside))return false;
- for(let i=0;i<n;i++){
-  const a=at(i),b=at(i+1);
-  if(!cross(a,b,at(i+2)))return false;
-  for(let j=i+2;j<n;j++){
-   if(!i&&j===n-1)continue;
-   const c=at(j),d=at(j+1);
-   if(cross(a,b,c)*cross(a,b,d)<=0&&cross(c,d,a)*cross(c,d,b)<=0&&
-    [0,1].every(k=>Math.max(Math.min(a[k],b[k]),Math.min(c[k],d[k]))<=Math.min(Math.max(a[k],b[k]),Math.max(c[k],d[k]))))return false;
-  }
- }
- return true;
-}
-$("save-map").onclick=()=>{
- const inputs=Object.fromEntries(fields.map(id=>[id,$(id).value.trim()]));
- const res=+inputs.res;
- if(!image||!validPolygon()||!Object.values(inputs).every(Boolean)||!(res>0)||+inputs.buffer<0)return put("map-note","请检查地图参数及多边形顶点");
- const policy={name:inputs.zone,version:version+1,map_id:inputs["map-id"],map_version:inputs["map-ver"],frame:inputs.frame,calibrated:false,
- vertices:points.map(([u,v])=>[+inputs.ox+u*res,+inputs.oy+(image.height-v)*res]),buffer_m:+inputs.buffer,type:"forbidden",alerts:3,action:"lie_down",deadline_s:120,planner:"A*",resume:"replan"};
- const date=new Date().toLocaleString("zh-CN",{hour12:false});
- try{localStorage.setItem(key,JSON.stringify({src:mapSource,points,inputs,policy,date}));version++;put("map-json",JSON.stringify(policy,null,2));put("map-note","已保存 v"+version+" · 未校准 "+date)}
- catch{put("map-note","本地空间不足，请缩小图片")}
-};
+window.geofenceEditor?.mount($("geofence-editor"));
 const table=cryptoCard.querySelector("table"),details=document.createElement("details");
 details.innerHTML="<summary>多模态业务流 · 会话帧与最近收发</summary>";
 table.before(details);details.append(table);
@@ -449,7 +342,7 @@ function update(d,device,visible){
  geo.querySelectorAll("button:not(#expand-geo),input").forEach(el=>{
   if(el.id)el.disabled=!d.admin;
  });
- canvas.style.pointerEvents=d.admin?"":"none";
+ window.geofenceEditor?.setAdmin(d.admin);
  if(!d.admin||ota.hidden){
   if(deviceId)reset();
   deviceId=null;filterEvents();return;

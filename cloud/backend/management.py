@@ -217,6 +217,8 @@ def attach(app, center, management, authenticate, *, demo_rotation=None, rviz_fr
     if security_lab and center.robot_id != "go2-real":
         from cloud.backend.security_lab import attach_lab
         attach_lab(app, management, authenticate, center=center)
+    from cloud.backend.geofence_proxy import attach_geofence
+    attach_geofence(app, authenticate)
     async def action(payload):
         response = await center.manage(payload)
         if not response.payload["ok"]:
