@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="16 30 467 249" role="img" aria-label="安全盒子电路板背面">
+  <defs>
+    <linearGradient id="pcb" x2="1" y2="1">
+      <stop stop-color="#33725b"/><stop offset="1" stop-color="#10352e"/>
+    </linearGradient>
+    <pattern id="vias" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="6" cy="6" r="1" fill="#8caa87"/>
+    </pattern>
+    <pattern id="pads" width="7" height="7" patternUnits="userSpaceOnUse">
+      <circle cx="3.5" cy="3.5" r="2" fill="#c9ae6f"/><circle cx="3.5" cy="3.5" r=".8" fill="#253d34"/>
+    </pattern>
+    <g id="hole"><circle r="6" fill="#131e26" stroke="#c5ae7f" stroke-width="3"/></g>
+  </defs>
+  <path d="M26 163 348 251 474 122 474 133 348 262 26 174z" fill="#173936" stroke="#678d79"/>
+  <path d="M27 168 348 256 473 127M27 171 348 259 473 130" fill="none" stroke="#9b9c70" opacity=".6"/>
+  <g transform="matrix(.86 .235 -.565 .58 152 34)">
+    <rect width="374" height="223" rx="3" fill="url(#pcb)" stroke="#83ae91" stroke-width="2"/>
+    <rect x="6" y="6" width="362" height="211" rx="2" fill="url(#vias)" opacity=".45"/>
+    <rect x="76" y="13" width="77" height="14" fill="url(#pads)"/>
+    <rect x="310" y="48" width="36" height="112" fill="url(#pads)"/>
+    <rect x="105" y="186" width="128" height="14" fill="url(#pads)"/>
+    <g fill="none" stroke="#90b493" stroke-width="1.2" opacity=".8">
+      <path d="M35 46h53l25 25h54m-132-20h50l25 25h57m-132-20h47l25 25h60m-132-20h44l25 25h63"/>
+      <path d="M42 147h63l28-28h44m-135 33h67l28-28h40m-135 33h71l28-28h36m-135 33h75l28-28h32"/>
+      <path d="M210 81h44l24-24h70m-138 29h47l24-24h67m-138 29h50l24-24h64m-138 29h53l24-24h61"/>
+      <path d="M208 133h42l30 30h61m-133-25h39l30 30h64m-133-25h36l30 30h67m-133-25h33l30 30h70"/>
+      <path d="M88 183h58l23-23h53m-60 18h67l27 27h54M112 39h73l22 22h62"/>
+    </g>
+    <rect x="141" y="74" width="96" height="35" rx="2" fill="none" stroke="#9fb5a0" stroke-dasharray="3 3"/>
+    <rect x="220" y="76" width="14" height="31" rx="2" fill="#263a40" stroke="#8ba39c"/>
+    <path d="M222 80h7m-7 4h7m-7 4h7m-7 4h7m-7 4h7m-7 4h7" stroke="#bca56c"/>
+    <circle cx="149" cy="92" r="4" fill="#29433c" stroke="#bc9f64"/>
+    <g fill="#25343b" stroke="#8ca39d">
+      <rect x="60" y="88" width="27" height="16" rx="2"/><rect x="92" y="97" width="22" height="15" rx="2"/>
+      <rect x="244" y="105" width="26" height="17" rx="2"/><rect x="119" y="47" width="24" height="15" rx="2"/>
+    </g>
+    <use href="#hole" x="20" y="20"/><use href="#hole" x="354" y="20"/>
+    <use href="#hole" x="20" y="202"/><use href="#hole" x="354" y="202"/>
+  </g>
+</svg>

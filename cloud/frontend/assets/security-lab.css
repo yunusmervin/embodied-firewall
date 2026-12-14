@@ -1,0 +1,49 @@
+.security-panels{display:grid;grid-template-columns:minmax(0,1.24fr) minmax(0,1fr);gap:16px;margin:16px 0 24px}
+.security-panels article{padding:clamp(16px,1.4vw,26px);display:flex;flex-direction:column;min-width:0;margin:0}
+.security-panels header,.security-panels footer,.lab-key,.lab-pipeline{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.security-panels h2{margin:0;font-size:1.2rem}
+.lab-pill{background:#1c354c;color:var(--muted);border-radius:20px;padding:5px 12px;font-size:.83rem}
+.lab-pill.ok{background:#103e40;color:#75f4c2}
+.lab-pill.ok:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:7px}
+.lab-source,#lab-result,.lab-key,.lab-kpi{color:var(--muted);font-size:.84rem}
+.lab-source{margin:5px 0 18px}
+.lab-kpi{display:grid;grid-template-columns:1fr 1.32fr 1fr;padding:14px 0;border-block:1px solid var(--line);margin-bottom:16px}
+.lab-kpi div+div{border-left:1px solid var(--line);padding-left:clamp(8px,1.3vw,22px)}
+.lab-kpi strong{font-size:clamp(1rem,1.4vw,1.55rem);color:var(--ink);font-variant-numeric:tabular-nums;display:block;margin-top:5px}
+.lab-kpi div:first-child strong{color:var(--accent)}
+#lab-map{display:block;background:#081729;border:1px solid #284663;border-radius:8px;width:100%;min-height:300px;flex:1;height:0}
+.lab-key{margin-top:16px;justify-content:center;gap:clamp(10px,1.5vw,28px);flex-wrap:wrap}
+.lab-key span:before{content:"";display:inline-block;background:#5af1c3;border-radius:50%;width:9px;height:9px;margin-right:7px}
+.lab-key span:nth-child(2):before{width:18px;height:3px;background:#59d5ff;border-radius:1px;vertical-align:middle}
+.lab-key span:nth-child(3):before{background:#ff9168;border-radius:2px}
+.lab-key span:nth-child(4):before{background:none;border:1px dashed #e9b866;border-radius:2px}
+.lab-pipeline{font-size:.86rem;color:#bce9ff;padding:12px 16px;border-radius:6px;background:#0b1a2e}
+.lab-pipeline i{height:1px;flex:1;background:#437e99;position:relative}
+.lab-pipeline i:after{content:"";position:absolute;right:1px;top:-3px;width:6px;height:6px;border:solid #66cee9;border-width:1px 1px 0 0;transform:rotate(45deg)}
+.security-panels table{margin:12px 0;flex:1;table-layout:fixed}
+.security-panels th,.security-panels td{padding:8px 6px;position:static;font-size:.84rem}
+.security-panels th:last-child,.security-panels td:last-child{text-align:right}
+.security-panels footer{margin-top:auto}
+#lab-run{font-size:.84rem}
+@media(max-width:1050px){.security-panels{grid-template-columns:1fr}#lab-map{min-height:clamp(285px,54vw,460px)}}
+@media(max-width:520px){.lab-kpi{grid-template-columns:1fr 1.3fr}.lab-kpi div:last-child{display:none}.lab-pipeline,.security-panels th,.security-panels td{font-size:.75rem}}
+.security-panels .lab-pipeline i:before{content:"";position:absolute;left:1px;top:-3px;width:6px;height:6px;border:solid #66cee9;border-width:0 0 1px 1px;transform:rotate(45deg)}
+.security-panels table td:last-child{color:var(--muted);font-variant-numeric:tabular-nums}
+.security-panels .lab-pipeline span{white-space:nowrap}
+#lab-run{white-space:nowrap}
+#lab-cipher{overflow-wrap:anywhere}
+.go2-map-status{display:grid;justify-items:center;align-content:center;gap:14px;flex:1;min-height:260px;background:#091829;border:1px solid var(--line);border-radius:8px;color:var(--muted);text-align:center}
+.go2-map-status strong{font-size:1.1rem;color:var(--ink)}
+.go2-map-status svg{color:#5989ad}
+.security-panels table td{font-variant-numeric:tabular-nums;color:var(--muted)}
+.security-panels table td:first-child{color:var(--ink)}
+.security-panels table td.flow-up{color:#81dfff}
+.security-panels table td.flow-down{color:#cab1ff}
+.security-panels table td.flow-confirmed{color:#7ceac0}
+.security-panels table th:first-child{width:26%}
+.security-panels table th:nth-child(2){width:13%}
+.security-panels table th:nth-child(4){width:22%}
+@media(max-width:540px){.security-panels table td,.security-panels table th{font-size:.72rem;padding:7px 2px}}
+/* The canvas backing resolution must not determine the grid row height. */
+#lab-map{contain:size;aspect-ratio:auto;max-height:560px}
+.security-panels table{flex:0 0 auto}

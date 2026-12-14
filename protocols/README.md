@@ -1,5 +1,7 @@
 # EFW HIL 协议 v1
 
+多模态加密流使用独立的 `protocols/multimodal.py` 二进制分帧，格式和可信明文端见 [多模态加密流协议](../docs/architecture/multimodal.md)。
+
 三端共享 `protocols/efw.py`。线上格式是 UTF-8 JSON，每条以 LF 结尾，含 LF 最大 8192 字节。所有消息使用固定字段 `v`、`type`、`device_id`、`request_id`、`payload`。ID 为 1–64 字符的 ASCII 标识，命令及结果使用 32 位小写十六进制请求 ID，其余消息的请求 ID 为 null。
 
 | 类型 | 语义 |

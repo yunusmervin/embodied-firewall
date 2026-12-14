@@ -2,8 +2,10 @@
 
 import asyncio
 import json
+import os
 import sqlite3
 import time
+from uuid import uuid4
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -16,6 +18,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from cloud.backend.ota_demo import OtaScenario, run_scenario
 from gateway.identity.registry import Registry, subject_dns
 from gateway.policy.rules import Policies
 from protocols.efw import fields, unique_fields, valid_id
@@ -146,7 +149,7 @@ class Management:
 
     def bootstrap(self, device_id, cert_path):
         try:
-            self.register(device_id, "Unitree Go2 仿真")
+            self.register(device_id, "Unitree Go2 真机" if device_id == "go2-real" else "Unitree Go2 仿真")
         except sqlite3.IntegrityError:
             pass
         if cert_path and not any(cert["device_id"] == device_id for cert in self.certificates()):
@@ -210,7 +213,10 @@ async def body(request, expected):
     return value
 
 
-def attach(app, center, management, authenticate, *, demo_rotation=None, rviz_frame=None):
+def attach(app, center, management, authenticate, *, demo_rotation=None, rviz_frame=None, go2_camera_frame=None, go2_posture=False, go2_motion=False, security_lab=False):
+    if security_lab and center.robot_id != "go2-real":
+        from cloud.backend.security_lab import attach_lab
+        attach_lab(app, management, authenticate, center=center)
     async def action(payload):
         response = await center.manage(payload)
         if not response.payload["ok"]:
@@ -270,15 +276,50 @@ def attach(app, center, management, authenticate, *, demo_rotation=None, rviz_fr
                 raise HTTPException(503, "等待 RViz 实时画面") from error
             return Response(frame, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
+    if go2_camera_frame is not None:
+        @app.get("/api/go2/camera-frame")
+        def go2_live_frame(request: Request):
+            authenticate(request)
+            try:
+                with go2_camera_frame.open("rb") as stream:
+                    if time.time() - os.fstat(stream.fileno()).st_mtime > 3:
+                        raise HTTPException(503, "真狗摄像头画面超时")
+                    frame = stream.read(2_000_001)
+            except OSError as error:
+                raise HTTPException(503, "等待真狗摄像头画面") from error
+            if len(frame) > 2_000_000 or not frame.startswith(b"\xff\xd8") or not frame.endswith(b"\xff\xd9"):
+                raise HTTPException(503, "真狗摄像头帧不可用")
+            return Response(frame, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/demo/ota/{scenario}")
+    def ota_demo(scenario: OtaScenario, request: Request):
+        authenticate(request, admin=True)
+        result = run_scenario(scenario)
+        request_id = uuid4().hex
+        management.record("ota_validation", request_id=request_id, **result)
+        return {"request_id": request_id, **result}
+
     @app.get("/api/dashboard")
     async def dashboard(request: Request):
         admin = authenticate(request)
         if center.link and center.management_view is None and not center.pending and not management.lock.locked():
             async with management.lock:
                 await center.manage({"action": "describe"})
-        return {"admin": admin, "rviz_stream": rviz_frame is not None, "demo_certificate": demo_rotation[1] if demo_rotation and admin else None, "devices": management.inventory(center), "certificates": management.certificates(),
+        onboard = center.robot_id == "go2-real"
+        fresh = center.last_state_at is not None and time.time() - center.last_state_at < 3
+        diagnostic = center.onboard_status if onboard and center.link else None
+        if onboard and center.link and diagnostic is None:
+            diagnostic = "online" if center.online else "jetson_unreachable"
+        return {"admin": admin, "security_lab": security_lab and not onboard, "mode": "onboard" if onboard else "simulation",
+                "onboard_link": "authenticated" if diagnostic in ("online", "sdk_unavailable", "controller_unavailable") else None,
+                "onboard_diagnostic": diagnostic, "go2_posture": bool(onboard and admin and go2_posture),
+                "go2_motion": bool(onboard and admin and go2_motion),
+                "controller": "online" if onboard and center.online and fresh else None,
+                "rviz_stream": rviz_frame is not None, "go2_camera": go2_camera_frame is not None, "demo_certificate": demo_rotation[1] if demo_rotation and admin else None, "devices": management.inventory(center), "certificates": management.certificates(),
                 "policy_history": management.policy_history(), "events": management.audit(),
                 "gateway": {"id": center.gateway_id, "online": center.link is not None,
+                            "local": center.gateway_ip in ("127.0.0.1", "::1"),
+                            "session": center.metrics.snapshot(center.link),
                             "tls": center.gateway_tls(), "robot_tls": center.robot_tls,
                             "confirmed": center.management_view}}
 

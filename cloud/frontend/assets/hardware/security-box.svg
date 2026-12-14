@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300" role="img" aria-label="安全盒子完整电路板，核心板与底板">
+  <desc>无品牌结构示意。SoC 与内存位于核心板，底板提供两个以太网接口。</desc>
+  <defs>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#417668"/><stop offset=".34" stop-color="#183f39"/><stop offset="1" stop-color="#08161f"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-30%" width="140%" height="175%">
+      <feDropShadow dx="2" dy="8" stdDeviation="5" flood-color="#020812" flood-opacity=".85"/>
+    </filter>
+    <linearGradient id="pcb" x2="1" y2="1">
+      <stop stop-color="#1b6150"/><stop offset=".55" stop-color="#124536"/><stop offset="1" stop-color="#082f28"/>
+    </linearGradient>
+    <linearGradient id="metal" x2="0" y2="1">
+      <stop stop-color="#f3f8fa"/><stop offset=".32" stop-color="#a5b6bd"/><stop offset=".65" stop-color="#7c919b"/><stop offset="1" stop-color="#3c505a"/>
+    </linearGradient>
+    <linearGradient id="chip" x2="0" y2="1">
+      <stop stop-color="#41545d"/><stop offset=".45" stop-color="#27343d"/><stop offset="1" stop-color="#121b22"/>
+    </linearGradient>
+    <pattern id="pins" width="8" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="2.25" fill="#d2ae60"/><circle cx="4" cy="4" r=".95" fill="#19282a"/>
+    </pattern>
+    <pattern id="passives" width="12" height="10" patternUnits="userSpaceOnUse">
+      <rect x="2" y="3" width="8" height="4" rx=".8" fill="#b8a775"/>
+      <path d="M2 3h2v4H2zm6 0h2v4H8z" fill="#d6dadd"/>
+    </pattern>
+    <pattern id="silkscreen" width="15" height="13" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r=".6" fill="#7aa690"/>
+    </pattern>
+    <path id="mount" d="M0-5a5 5 0 1 0 0 10 5 5 0 0 0 0-10z" fill="#101a21" stroke="#c0a372" stroke-width="3"/>
+    <g id="jack">
+      <path d="M58 3l13 17v41L58 43z" fill="#465d67" stroke="#a4b7bd"/>
+      <path d="M2 42h56l13 19H15z" fill="#536a74" stroke="#8ca2ac"/>
+      <path d="M61 14l7 10v29l-7-10z" fill="#213846"/>
+      <path d="M16 48h44m-40 5h44m-40 4h41" stroke="#8399a0" stroke-width="1"/>
+      <rect width="58" height="43" rx="4" fill="url(#metal)" stroke="#cbd6d9"/>
+      <path d="M42 7h15v27H42l-4-4V11z" fill="#19262d" stroke="#83959c"/>
+      <path d="M44 13h9m-9 5h9m-9 5h9m-9 5h9" stroke="#ba9959" stroke-width="1.2"/>
+      <path d="M6 6h27M6 10h27" stroke="#dce5e6" opacity=".56"/>
+    </g>
+    <g id="memory">
+      <rect width="43" height="25" rx="2" fill="url(#chip)" stroke="#819496"/>
+      <path d="M3-2h37M3 27h37" stroke="#c8b475" stroke-width="3" stroke-dasharray="1.6 2.5"/>
+      <path d="M7 6h13m-13 4h20" stroke="#789298" stroke-width=".8"/>
+    </g>
+  </defs>
+  <!-- Project the board surface and its vertical depth separately. -->
+  <path d="M79 194 366 263 476 145 457 178 371 288 72 220z"
+        fill="#020911" opacity=".72" filter="url(#shadow)"/>
+  <path d="M26 163 348 251 348 271 26 183z" fill="url(#edge)" stroke="#386760"/>
+  <path d="M348 251 474 122 474 142 348 271z" fill="#0b262b" stroke="#416c69"/>
+  <path d="M27 169 347 257 472 128M27 174 347 262 472 133M28 179 347 267 472 138"
+        fill="none" stroke="#a6a576" stroke-opacity=".53" stroke-width="1.2"/>
+  <g transform="matrix(.86 .235 -.565 .58 152 34)">
+    <rect width="374" height="223" rx="3" fill="url(#pcb)" stroke="#84b9a0" stroke-width="2"/>
+    <rect x="6" y="6" width="362" height="211" rx="8" fill="url(#silkscreen)" stroke="#83ab92" stroke-opacity=".27"/>
+    <g fill="none" stroke="#75a984" stroke-width="1.1" opacity=".63">
+      <path d="M35 41h51l25 25h51M35 45h48l25 25h54m-127-21h45l25 25h57m-127-21h42l25 25h60"/>
+      <path d="M36 155h54l22-22h48m-124 26h57l22-22h45m-124 26h60l22-22h42m-124 26h63l22-22h39"/>
+      <path d="M231 74h25l27-27h61m-113 31h28l27-27h58m-113 31h31l27-27h55m-113 31h34l27-27h52"/>
+      <path d="M231 123h40l24 24h42m-106-20h37l24 24h45m-106-20h34l24 24h48m-106-20h31l24 24h51"/>
+      <path d="M65 190h51l23-23h39m-113 27h54l23-23h36m37-8h19l29 29h63m-111-25h16l29 29h66"/>
+    </g>
+    <g fill="none" stroke="#c5a45d" stroke-width="1" opacity=".6">
+      <path d="M27 116h41l30-30h39m-110 34h44l30-30h36m-110 34h47l30-30h33M193 38v17l21 21h48m-64-38v15l19 19h45M184 146v25l20 20h27m-52-45v27l21 22h31"/>
+      <circle cx="96" cy="112" r="2"/><circle cx="267" cy="100" r="2"/><circle cx="129" cy="161" r="2"/><circle cx="284" cy="176" r="2"/>
+    </g>
+    <rect x="80" y="12" width="92" height="18" rx="2" fill="#17282a"/>
+    <rect x="82" y="13" width="88" height="16" fill="url(#pins)"/>
+    <rect x="58" y="65" width="235" height="99" rx="4" fill="#071a20" stroke="#23383c"/>
+    <rect x="53" y="57" width="235" height="99" rx="4" fill="#173733" stroke="#ad955e" stroke-width="2"/>
+    <rect x="123" y="70" width="106" height="86" rx="5" fill="#142228" stroke="#91a69e" stroke-dasharray="2 2"/>
+    <path d="M133 145h86l12 17h-86z" fill="#0a141c" stroke="#68848d"/>
+    <path d="M219 80l12 17v65l-12-17z" fill="#1c3039" stroke="#68848d"/>
+    <path d="M140 150h81m-78 5h81m-78 5h80" stroke="#536d78" stroke-width="1"/>
+    <rect x="133" y="79" width="86" height="69" rx="4" fill="url(#metal)" stroke="#dbe4e6"/>
+    <rect x="138" y="84" width="76" height="59" rx="3" fill="url(#chip)" stroke="#788b93"/>
+    <path d="M144 134h64" stroke="#78929c" opacity=".55"/>
+    <g fill="#e2eef2" font-family="sans-serif" font-size="11" font-weight="600" text-anchor="middle">
+      <text x="176" y="116" font-size="9">CPU / NPU</text>
+    </g>
+    <use href="#memory" x="65" y="76"/><use href="#memory" x="65" y="119"/>
+    <use href="#memory" x="243" y="83"/><use href="#memory" x="243" y="119"/>
+    <g fill="url(#passives)">
+      <rect x="38" y="61" width="25" height="82"/><rect x="112" y="59" width="118" height="10"/>
+      <rect x="106" y="158" width="124" height="20"/><rect x="282" y="64" width="24" height="90"/>
+    </g>
+    <g fill="url(#chip)" stroke="#8a9f9d">
+      <rect x="48" y="174" width="30" height="19" rx="3"/>
+      <rect x="92" y="181" width="17" height="17" rx="2"/>
+      <rect x="240" y="164" width="26" height="21" rx="2"/>
+    </g>
+    <use href="#jack" x="307" y="37"/><use href="#jack" x="307" y="95"/>
+    <rect x="309" y="155" width="49" height="31" rx="3" fill="url(#metal)" stroke="#cbd6d9"/>
+    <path d="M343 160h15v8h-15zm0 13h15v8h-15z" fill="#18262e"/>
+    <circle cx="36" cy="172" r="12" fill="#455a63" stroke="#8ea4a4"/>
+    <circle cx="36" cy="172" r="6" fill="#101e26"/>
+    <g fill="url(#metal)" stroke="#c4d2d4">
+      <rect x="114" y="201" width="49" height="23" rx="3"/>
+      <rect x="179" y="201" width="42" height="23" rx="3"/>
+      <rect x="250" y="198" width="55" height="25" rx="3"/>
+    </g>
+    <path d="M121 215h35v7h-35zm64 0h31v7h-31zm72-2h41v8h-41z" fill="#192631"/>
+    <use href="#mount" x="20" y="20"/><use href="#mount" x="354" y="20"/>
+    <use href="#mount" x="20" y="202"/><use href="#mount" x="354" y="202"/>
+    <circle cx="326" cy="199" r="3" fill="#80fbb6"/><circle cx="326" cy="209" r="3" fill="#7fe9ff"/>
+  </g>
+</svg>

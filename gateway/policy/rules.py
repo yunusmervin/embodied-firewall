@@ -9,6 +9,7 @@ import sqlite3
 from pathlib import Path
 from threading import Lock
 
+from protocols.go2_onboard import FORBIDDEN_ACTIONS, MOTION_ACTIONS, MOTION_CHECKS
 from protocols.efw import fields, number, unique_fields, valid_id
 
 
@@ -33,8 +34,8 @@ class Policies:
                 raise ValueError("invalid policy rule")
             role, subject, target = (rule[key] for key in ("role", "subject", "target"))
             commands = rule["commands"]
-            if not (role == "cloud" and valid_id(subject) and valid_id(target)
-                    and isinstance(commands, list) and all(c in ("stand", "crouch", "stop", "status", "move") for c in commands)
+            if not (role in ("cloud", "local") and valid_id(subject) and valid_id(target)
+                    and isinstance(commands, list) and all(c in ("stand", "crouch", "stop", "status", "move", "resume_motion", *FORBIDDEN_ACTIONS, *MOTION_CHECKS, *MOTION_ACTIONS) for c in commands)
                     and number(rule["max_speed"], .5) and rule["max_speed"] >= 0
                     and number(rule["max_yaw"], 1.) and rule["max_yaw"] >= 0
                     and type(rule["max_duration_ms"]) is int and 0 <= rule["max_duration_ms"] <= 2000):

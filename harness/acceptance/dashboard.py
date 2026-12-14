@@ -91,7 +91,7 @@ def exercise(page, url, operator, admin, certificate, restart, image, errors):
     second = exchange(page, "/api/policies", page.get_by_role("button", name="保存草稿"))["version"]
     assert exchange(page, f"/api/policies/{second}/apply", page.get_by_role("button", name=f"下发 v{second}", exact=True))["version"] == second
     expect(page.locator("#active-version")).to_have_text(str(second))
-    rejected = exchange(page, "/devices/go2-sim/commands", page.get_by_role("button", name="前进", exact=True))
+    rejected = exchange(page, "/devices/go2-sim/commands", page.locator('[data-command="move"]'))
     assert rejected["error"] == "denied"
     expect(page.locator("#event-list")).to_contain_text("策略拒绝")
     new = exchange(page, f"/api/policies/{first}/rollback", page.get_by_role("button", name=f"回滚至 v{first} 内容"))["version"]

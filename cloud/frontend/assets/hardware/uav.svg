@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 220">
+  <defs>
+    <linearGradient id="shell" x2="0" y2="1">
+      <stop stop-color="#edf9ff"/><stop offset="1" stop-color="#617e96"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#142838" stroke-width="16" stroke-linecap="round">
+    <path d="m161 103-85-37m102 32 81-40m-92 58-99 38m111-42 91 34"/>
+  </g>
+  <g stroke="#6f94ab" stroke-width="7" stroke-linecap="round">
+    <path d="m161 99-85-37m102 32 81-40m-92 58-99 38m111-42 91 34"/>
+  </g>
+  <g fill="#46ddee" fill-opacity=".10" stroke="#79ddea" stroke-opacity=".74">
+    <ellipse cx="76" cy="57" rx="45" ry="10"/><ellipse cx="259" cy="49" rx="45" ry="10"/>
+    <ellipse cx="68" cy="145" rx="50" ry="11"/><ellipse cx="270" cy="138" rx="50" ry="11"/>
+  </g>
+  <path d="m34 60 83-6m103-1 80-8M22 150l91-10m113 2 90-9" stroke="#a7e7f5" stroke-width="3" stroke-linecap="round"/>
+  <g fill="#aac8d9" stroke="#21394d" stroke-width="2">
+    <circle cx="76" cy="57" r="7"/><circle cx="259" cy="49" r="7"/>
+    <circle cx="68" cy="145" r="8"/><circle cx="270" cy="138" r="8"/>
+  </g>
+  <path d="m150 75 39-5 36 27-14 29-46 12-42-20-5-21z" fill="#243b50" stroke="#5b859c" stroke-width="2"/>
+  <path d="m150 75 39-5 36 27-23 17-40 9-44-26z" fill="url(#shell)" stroke="#b0d0df"/>
+  <path d="m163 82 21-3 18 13-29 9-21-9z" fill="#253d4f"/>
+  <path d="m126 108 16 9m63-2 13-9" stroke="#64edfa" stroke-width="3" stroke-linecap="round"/>
+  <rect x="164" y="126" width="26" height="21" rx="5" fill="#132633" stroke="#5e8196"/>
+  <circle cx="177" cy="138" r="6" fill="#305d77" stroke="#7cdfe9"/>
+</svg>

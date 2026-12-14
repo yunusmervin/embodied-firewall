@@ -6,6 +6,8 @@ import math
 import re
 from dataclasses import dataclass
 
+from protocols.go2_onboard import FORBIDDEN_ACTIONS, MOTION_ACTIONS, MOTION_CHECKS, MOTION_FAILURES, valid_motion_receipt
+
 VERSION = 1
 MAX_FRAME = 8192
 HEARTBEAT_INTERVAL = 1.0
@@ -13,7 +15,7 @@ READ_TIMEOUT = 4.0
 COMMAND_TIMEOUT = 4.0
 IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 REQUEST_ID = re.compile(r"[a-f0-9]{32}")
-ERRORS = frozenset(("offline", "busy", "timeout", "unavailable", "disconnected", "denied", "expired", "duplicate", "conflict", "invalid"))
+ERRORS = frozenset(("offline", "busy", "timeout", "unavailable", "disconnected", "denied", "expired", "duplicate", "conflict", "invalid")) | MOTION_FAILURES
 ROLES = frozenset(("robot", "gateway", "cloud"))
 KINDS = frozenset(("hello", "heartbeat", "presence", "command", "result", "state", "management", "management_result"))
 
@@ -35,11 +37,25 @@ def fields(value, names):
 
 
 def valid_state(state):
-    if not fields(state, ("position_m", "velocity_mps", "yaw_rate_radps", "joint_positions_rad")):
+    real_fields = {"position_m", "velocity_mps", "yaw_rate_radps", "source"}
+    real = isinstance(state, dict) and set(state) in (real_fields, real_fields | {"motion"})
+    real = real and state["source"] == "go2-odometry"
+    if not real and not fields(state, ("position_m", "velocity_mps", "yaw_rate_radps", "joint_positions_rad")):
         return False
     for key in ("position_m", "velocity_mps"):
         if not fields(state[key], ("x", "y")) or not all(number(v, 100_000) for v in state[key].values()):
             return False
+    if real:
+        motion = state.get("motion")
+        return number(state["yaw_rate_radps"], 100_000) and (
+            "motion" not in state or (
+                fields(motion, ("standing", "stationary", "stop_latched", "ready_for_walk",
+                                "marker", "body_height_m"))
+                and all(type(motion[key]) is bool for key in ("standing", "stationary", "stop_latched", "ready_for_walk"))
+                and type(motion["marker"]) is int and 0 <= motion["marker"] <= 0xFFFFFFFF
+                and number(motion["body_height_m"], 10)
+            )
+        )
     joints = state["joint_positions_rad"]
     return (
         number(state["yaw_rate_radps"], 100_000)
@@ -52,7 +68,7 @@ def valid_command(payload):
     if not isinstance(payload, dict):
         return False
     action = payload.get("action")
-    if action in ("stand", "crouch", "stop", "status"):
+    if action in ("stand", "crouch", "stop", "status", "resume_motion", *MOTION_CHECKS, *MOTION_ACTIONS, *FORBIDDEN_ACTIONS):
         return fields(payload, ("action",))
     if action != "move" or not fields(payload, ("action", "x", "y", "yaw", "duration_ms")):
         return False
@@ -82,7 +98,7 @@ def valid_management(payload):
 
 def valid_management_state(payload):
     return fields(payload, ("enabled", "fingerprint", "policy_version")) and (
-        type(payload["enabled"]) is bool and valid_fingerprint(payload["fingerprint"])
+        type(payload["enabled"]) is bool and (payload["fingerprint"] is None or valid_fingerprint(payload["fingerprint"]))
         and type(payload["policy_version"]) is int and 0 <= payload["policy_version"] < 2**53
     )
 
@@ -93,6 +109,11 @@ def valid_payload(kind, payload):
     if kind == "heartbeat":
         return fields(payload, ())
     if kind == "presence":
+        if fields(payload, ("online", "onboard_status")):
+            status = payload["onboard_status"]
+            return type(payload["online"]) is bool and status in (
+                "online", "jetson_unreachable", "sdk_unavailable", "controller_unavailable",
+            ) and payload["online"] == (status == "online")
         return (fields(payload, ("online",)) or fields(payload, ("online", "tls"))) and (
             type(payload["online"]) is bool and payload.get("tls") in (None, "TLSv1.3")
             and (payload["online"] or payload.get("tls") is None)
@@ -105,6 +126,18 @@ def valid_payload(kind, payload):
         return valid_management(payload)
     if kind == "management_result" and fields(payload, ("ok", "management")):
         return payload["ok"] is True and valid_management_state(payload["management"])
+    if kind == "result" and isinstance(payload, dict) and payload.get("ok") is True:
+        receipt = {name: value for name, value in payload.items() if name != "ok"}
+        if valid_motion_receipt(receipt):
+            return True
+    if kind == "result" and fields(payload, ("ok", "stop_requested", "stop_acknowledged")):
+        return all(value is True for value in payload.values())
+    if kind == "result" and fields(payload, ("ok", "resumed")):
+        return payload["ok"] is True and payload["resumed"] is True
+    if kind == "result" and fields(payload, ("ok", "verified")):
+        return payload["ok"] is True and payload["verified"] is True
+    if kind == "result" and fields(payload, ("ok", "accepted")):
+        return payload["ok"] is True and payload["accepted"] is True
     if kind == "result" and fields(payload, ("ok", "state")):
         return payload["ok"] is True and valid_state(payload["state"])
     return (fields(payload, ("ok", "error")) and payload["ok"] is False

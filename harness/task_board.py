@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PHASES = ("P0-project", "P1-environment", "P2-hil", "P3-security", "P4-cloud", "P5-delivery")
+PHASES = ("P0-project", "P1-environment", "P2-hil", "P3-security", "P4-cloud", "P5-delivery", "P6-go2-onboard", "DEMO-proxy", "ENC-data", "GEO-fence")
 STATES = ("TODO", "READY", "RUNNING", "TESTING", "DONE", "BLOCKED", "WAITING_USER")
 LIST_FIELDS = (
     "dependencies", "inputs", "implementation_steps", "deliverables",
@@ -52,7 +52,7 @@ def load_cards(root=ROOT):
                 if not values and field not in ("dependencies", "evidence"):
                     raise ValueError(f"{path.name}: empty {field}")
             task_id = card["task_id"]
-            if task_id != path.stem or task_id in cards or not re.fullmatch(r"[A-Z]{3}-\d{3}", task_id):
+            if task_id != path.stem or task_id in cards or not re.fullmatch(r"(?:[A-Z]{3}-\d{3}|DEMO-WP0[1-8])", task_id):
                 raise ValueError(f"{path.name}: invalid or duplicate task ID")
             if card["phase"] != phase.split("-")[0] or card["status"] not in STATES:
                 raise ValueError(f"{task_id}: invalid phase or status")
@@ -73,6 +73,12 @@ def load_cards(root=ROOT):
     for task_id, card in cards.items():
         state = card["status"]
         deps_done = all(cards[dependency]["status"] == "DONE" for dependency in card["dependencies"])
+        if card["phase"] in ("ENC", "GEO"):
+            gate = cards.get("DEMO-WP08", {})
+            approval = gate.get("batch_two_approval")
+            approved = bool(approval) and approval in gate.get("evidence", [])
+            gate_open = gate.get("status") == "DONE" or gate.get("hardware_acceptance_deferred") is True
+            deps_done = deps_done and gate_open and approved
         if not deps_done and state in ("READY", "RUNNING", "TESTING", "DONE"):
             raise ValueError(f"{task_id}: dependencies are not DONE")
         if state == "TODO" and deps_done:
@@ -94,19 +100,23 @@ def graph_text(cards):
     for task_id, card in cards.items():
         for dependency in card["dependencies"]:
             lines.append(f'  {dependency.replace("-", "_")} --> {task_id.replace("-", "_")}')
+    if "DEMO-WP08" in cards:
+        lines += ['  DEMO_WP08 --> Approval["人工确认开发·真狗联调可后置"]',
+                  '  Approval --> ENC_001', '  Approval --> GEO_001']
     return "\n".join(lines) + "\n"
 
 
 def ledger_text(cards):
     counts = {state: sum(card["status"] == state for card in cards.values()) for state in STATES}
-    current = next((card["phase"] for card in cards.values() if card["status"] != "DONE"), "交付")
+    current = next((card["phase"] for card in cards.values() if card["status"] != "DONE"), None)
     lines = [
         "# 任务状态账本",
         "",
-        "由任务卡生成。依赖全部完成时，TODO 卡在账本和调度视图中显示为 READY。",
+        "由任务卡生成。依赖全部完成时，TODO 卡转为 READY。ENC、GEO 需记录人工确认；真狗联调可按批准后置。",
         "阶段验收门以 [PLANS.md](PLANS.md) 为准。",
         "",
-        f"当前未完成任务所属阶段为 {current}。完成 {counts['DONE']}/{len(cards)}，剩余 {len(cards) - counts['DONE']}。",
+        (f"当前未完成任务所属阶段为 {current}。" if current else "当前范围内所有任务已完成。")
+        + f"完成 {counts['DONE']}/{len(cards)}，剩余 {len(cards) - counts['DONE']}。",
         "",
         " · ".join(f"{state} {counts[state]}" for state in STATES),
         "",
